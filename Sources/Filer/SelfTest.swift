@@ -250,6 +250,7 @@ enum SelfTest {
     }
 
     private static func photo(_ url: URL) throws {
+        try await listKeys(c, slot: slot)
         let ctx = CGContext(
             data: nil, width: 8, height: 8, bitsPerComponent: 8,
             bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -318,6 +319,34 @@ enum SelfTest {
         init(_ pb: NSPasteboard, at p: NSPoint, in w: NSWindow) {
             draggingPasteboard = pb
             draggingLocation = p
+    /// Return and ⌥1 in list view.
+    private static func listKeys(_ c: BrowserWindowController,
+                                 slot: URL) async throws
+    {
+        c.showList(nil)
+        try await wait()
+        let table = c.content.list.table
+        guard let i = c.model.entries.firstIndex(where: {
+            $0.item.name == "b.jpg" }) else { return }
+        table.selectRowIndexes([i], byExtendingSelection: false)
+        window.makeFirstResponder(table)
+        try await wait()
+        key(36, "\r")
+        try await wait()
+        check((window.firstResponder as? NSTextView)?.isFieldEditor == true,
+              "list: Return starts rename \(type(of: window.firstResponder!))")
+        key(53, "\u{1B}")
+        try await wait()
+        check(window.firstResponder === table, "list: Esc ends rename")
+        shortcut(18, .maskAlternate)
+        try await wait(1)
+        check(listing(slot) == ["b.jpg"], "list: ⌥1 moves \(listing(slot))")
+        shortcut(6, .maskCommand)
+        try await wait(1)
+        c.showGrid(nil)
+        try await wait()
+    }
+
             draggingDestinationWindow = w
         }
         var draggingSourceOperationMask: NSDragOperation { .every }
