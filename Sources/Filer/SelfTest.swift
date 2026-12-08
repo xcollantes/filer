@@ -1,0 +1,279 @@
+#if DEBUG
+import AppKit
+import Quartz
+
+/// Debug-only seam check: drives a real window with synthetic key and
+/// mouse events (no Accessibility permission needed) and prints
+/// PASS/FAIL lines. Run: FILER_SELFTEST=1 Filer.app/Contents/MacOS/Filer
+enum SelfTest {
+    private static var failures = 0
+    private static var window: NSWindow!
+
+    static func run() {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        Task {
+            do { try await steps() } catch { check(false, "threw \(error)") }
+            print("SELFTEST DONE: \(failures) failure(s)")
+            exit(failures == 0 ? 0 : 1)
+        }
+    }
+
+    /// Prints what the front window shows (entries, visible tiles that
+    /// have thumbnails, side preview state) without needing Screen
+    /// Recording permission, then quits. Run: FILER_PROBE=1 …/Filer
+    static func probe() {
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            let w = NSApp.windows.first {
+                $0.windowController is BrowserWindowController && $0.isVisible
+            }
+            if let c = w?.windowController as? BrowserWindowController {
+                let g = c.content.grid.grid
+                let tiles = g.visibleItems().compactMap { $0 as? TileItem }
+                print("folder:", c.model.folder.path)
+                print("entries:", c.model.entries.count, "visible tiles:",
+                      tiles.count, "with thumbnails:",
+                      tiles.filter { $0.thumb.layer?.contents != nil }.count)
+                print("badges:", tiles.compactMap {
+                    $0.badge.isHidden ? nil : $0.badge.stringValue })
+                print("tile size:", c.content.grid.layout.itemSize,
+                      "grid width:", g.frame.width)
+                print("grid is first responder:", w?.firstResponder === g)
+                print("window:", w?.frame ?? .zero, "title:", w?.title ?? "")
+            }
+            exit(0)
+        }
+    }
+
+    private static func check(_ ok: Bool, _ what: String) {
+        if !ok { failures += 1 }
+        print(ok ? "PASS" : "FAIL", what)
+    }
+
+    private static func wait(_ s: Double = 0.4) async throws {
+        try await Task.sleep(for: .seconds(s))
+    }
+
+    private static func key(_ code: UInt16, _ chars: String,
+                            _ ignoring: String? = nil,
+                            _ mods: NSEvent.ModifierFlags = [])
+    {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            let e = NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: mods,
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil,
+                characters: chars,
+                charactersIgnoringModifiers: ignoring ?? chars,
+                isARepeat: false, keyCode: code)!
+            NSApp.postEvent(e, atStart: false)
+        }
+    }
+
+    /// The first responder in the window's chain that handles `action`
+    /// (what AppKit picks for a nil-targeted menu item).
+    private static func chainTarget(_ action: Selector) -> AnyObject? {
+        var r: NSResponder? = window.firstResponder
+        while let x = r {
+            if x.responds(to: action) { return x }
+            r = x.nextResponder
+        }
+        let wc = window.windowController
+        return wc?.responds(to: action) == true ? wc : nil
+    }
+
+    private static func retarget(_ menu: NSMenu) {
+        for item in menu.items {
+            if let action = item.action { item.target = chainTarget(action) }
+            if let sub = item.submenu { retarget(sub) }
+        }
+    }
+
+    private static let simMenu = AppDelegate.buildMenu()
+
+    /// A shortcut. An inactive app (screen locked, run from a shell)
+    /// skips menu key equivalents, so the event goes to a copy of the
+    /// real menu targeted like AppKit would (first responder chain, then
+    /// the window controller), and on to the first responder if no
+    /// enabled item takes it.
+    private static func shortcut(_ code: CGKeyCode, _ flags: CGEventFlags) {
+        // Built from a CGEvent so characters come from the real layout.
+        let cg = CGEvent(keyboardEventSource: nil, virtualKey: code,
+                         keyDown: true)!
+        cg.flags = flags
+        let e = NSEvent(cgEvent: cg)!
+        retarget(simMenu)
+        simMenu.update()
+        if !simMenu.performKeyEquivalent(with: e) {
+            window.firstResponder?.keyDown(with: e)
+        }
+    }
+
+    private static func select(_ c: BrowserWindowController, _ name: String) {
+        guard let i = c.model.entries.firstIndex(where: {
+            $0.item.name == name }) else { return }
+        c.content.grid.grid.selectionIndexPaths = [IndexPath(item: i,
+                                                              section: 0)]
+        c.content.selectionChanged([i])
+    }
+
+    private static func listing(_ dir: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path))
+            ?? []).sorted()
+    }
+
+    private static func steps() async throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+            .appendingPathComponent("filer-selftest-\(UUID().uuidString)")
+            .resolvingSymlinksInPath()
+        let slot = dir.appendingPathComponent("Keepers")
+        try fm.createDirectory(at: slot, withIntermediateDirectories: true)
+        for n in ["a.jpg", "b.jpg", "IMG_1.CR3", "IMG_1.JPG", "trash.jpg"] {
+            try Data(n.utf8).write(to: dir.appendingPathComponent(n))
+        }
+        defer { try? fm.removeItem(at: dir) }
+        let savedSlots = Places.shared.quickMove.filter {
+            !$0.path.contains("filer-selftest-")
+        }
+        let savedTabs = UserDefaults.standard.object(forKey: "openTabs")
+        Places.shared.setQuickMove([slot])
+        defer {
+            Places.shared.setQuickMove(savedSlots)
+            UserDefaults.standard.set(savedTabs, forKey: "openTabs")
+        }
+
+        let c = AppDelegate.shared.makeController(folder: dir)
+        window = c.window
+        c.showWindow(nil)
+        NSApp.activate()
+        try await wait(1)
+        print("active:", NSApp.isActive, "key:", window.isKeyWindow,
+              "window→next:", window.nextResponder as Any)
+        let grid = c.content.grid.grid
+        check(window.firstResponder === grid, "grid is first responder")
+        let names = c.model.entries.map(\.item.name)
+        check(names.contains("IMG_1.JPG") && !names.contains("IMG_1.CR3"),
+              "RAW+JPEG shown as one tile")
+
+        select(c, "a.jpg")
+        key(49, " ")
+        try await wait(1.2)
+        let panel = QLPreviewPanel.sharedPreviewPanelExists()
+            ? QLPreviewPanel.shared() : nil
+        check(panel?.isVisible == true, "Space opens Quick Look")
+        if NSApp.isActive {
+            check(panel?.currentController as AnyObject === c.content,
+                  "Quick Look controlled by the content controller")
+        } else {
+            print("SKIP Quick Look controller (app inactive: screen locked?)")
+        }
+        panel?.orderOut(nil)
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
+
+        let before = listing(dir)
+        key(36, "\r")
+        try await wait()
+        let editor = window.firstResponder as? NSTextView
+        check(editor?.isFieldEditor == true, "Return starts inline rename")
+        shortcut(0, .maskCommand)
+        shortcut(8, .maskCommand)
+        shortcut(9, .maskCommand)
+        shortcut(7, .maskCommand)
+        shortcut(51, .maskCommand)
+        shortcut(18, .maskAlternate)
+        shortcut(18, [.maskAlternate, .maskShift])
+        try await wait(1)
+        check(listing(dir) == before && listing(slot).isEmpty,
+              "⌘A ⌘C ⌘V ⌘X ⌘⌫ ⌥1 ⌥⇧1 in rename touch no files")
+        check(window.firstResponder === editor, "rename field keeps focus")
+        key(53, "\u{1B}")
+        try await wait()
+        check(window.firstResponder === grid, "Esc ends rename, grid focused")
+        check(listing(dir) == before, "cancelled rename changes nothing")
+
+        select(c, "a.jpg")
+        shortcut(18, .maskAlternate)
+        try await wait(1)
+        check(listing(slot) == ["a.jpg"],
+              "⌥1 moves to Quick Move 1 \(listing(slot))")
+        check(c.model.selectedEntries.first?.item.name == "b.jpg",
+              "next item selected after the move")
+        shortcut(6, .maskCommand)
+        try await wait(1)
+        check(listing(dir) == before && listing(slot).isEmpty,
+              "⌘Z puts it back")
+
+        select(c, "IMG_1.JPG")
+        shortcut(18, [.maskAlternate, .maskShift])
+        try await wait(1)
+        check(listing(slot) == ["IMG_1.CR3", "IMG_1.JPG"],
+              "⌥⇧1 copies the whole RAW+JPEG set \(listing(slot))")
+        listing(slot).forEach {
+            try? fm.removeItem(at: slot.appendingPathComponent($0))
+        }
+        Undo.manager.removeAllActions()
+
+        select(c, "trash.jpg")
+        shortcut(51, .maskCommand)
+        try await wait(0.8)
+        check(!listing(dir).contains("trash.jpg"), "⌘⌫ moves to Trash")
+        shortcut(6, .maskCommand)
+        try await wait(0.8)
+        check(listing(dir).contains("trash.jpg"), "⌘Z restores from Trash")
+
+        let size = c.model.tileSize
+        shortcut(24, .maskCommand)
+        try await wait()
+        check(c.model.tileSize > size, "⌘+ (⌘=) grows tiles")
+
+        let tabs = window.tabbedWindows?.count ?? 1
+        shortcut(17, .maskCommand)
+        try await wait(0.8)
+        check(window.tabbedWindows?.count == tabs + 1, "⌘T opens a tab")
+        let plus = #selector(NSResponder.newWindowForTab(_:))
+        NSApp.sendAction(plus, to: chainTarget(plus), from: nil)
+        try await wait(0.8)
+        check(window.tabbedWindows?.count == tabs + 2,
+              "newWindowForTab: (tab bar +) opens a tab")
+        for w in window.tabbedWindows ?? [] where w !== window { w.close() }
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
+
+        try await sidebarClick(c, slot: slot)
+        print("Window frame:", window.frame)
+    }
+
+    /// Clicks the Quick Move row in the SwiftUI sidebar, then checks the
+    /// folder changed and the grid has the keyboard again.
+    private static func sidebarClick(_ c: BrowserWindowController,
+                                     slot: URL) async throws
+    {
+        func tables(_ v: NSView) -> [NSTableView] {
+            (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap(tables)
+        }
+        guard let table = tables(window.contentView!).first else {
+            check(false, "sidebar table found")
+            return
+        }
+        // Rows: Favorites header, favorites, Quick Move header, slot 1…
+        let headers = (0..<table.numberOfRows).filter {
+            table.rowView(atRow: $0, makeIfNecessary: true)?
+                .isGroupRowStyle == true
+        }
+        let row = headers.count >= 2 ? headers[1] + 1 : -1
+        check(row >= 0, "sidebar Quick Move row found")
+        guard row >= 0 else { return }
+        // An inactive window ignores synthetic clicks, so focus the list
+        // as a click would and pick the row the way a click does.
+        table.window?.makeFirstResponder(table)
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        try await wait(1)
+        check(c.model.folder.lastPathComponent == "Keepers",
+              "sidebar click navigates")
+        check(window.firstResponder === c.content.grid.grid,
+              "focus returns to the grid after a sidebar click")
+    }
+}
+#endif

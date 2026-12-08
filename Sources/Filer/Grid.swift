@@ -1,0 +1,366 @@
+import AVFoundation
+import AppKit
+import QuickLookThumbnailing
+
+/// Columns = ⌊(W+g)/(t+g)⌋; tiles stretch so each row fills `width`.
+nonisolated func gridGeometry(width: Double, tile: Double, gap: Double)
+    -> (columns: Int, side: Double)
+{
+    let cols = max(1, Int((width + gap) / (tile + gap)))
+    return (cols, (width - gap * Double(cols - 1)) / Double(cols))
+}
+
+/// Runs `read`, then `apply`, and again whenever an observed property
+/// that `read` touched changes. Reads inside `apply` are not tracked.
+/// Stops once `read` touches nothing (its owner is gone).
+func track(_ read: @escaping @MainActor @Sendable () -> Void,
+           then apply: @escaping @MainActor @Sendable () -> Void = {})
+{
+    withObservationTracking(read) {
+        Task { @MainActor in track(read, then: apply) }
+    }
+    apply()
+}
+
+/// Square fill-width tiles with 4 pt gaps.
+final class FillLayout: NSCollectionViewFlowLayout {
+    var tile = 200.0
+    var labelHeight = 20.0
+    static let gap = 4.0
+
+    override func prepare() {
+        let width = Double(collectionView?.enclosingScrollView?
+            .contentSize.width ?? 800) - 2 * Self.gap
+        // A hair under the exact side so float rounding never wraps a row.
+        let side = gridGeometry(width: width, tile: tile, gap: Self.gap)
+            .side - 0.001
+        itemSize = NSSize(width: side, height: side + labelHeight)
+        minimumInteritemSpacing = Self.gap
+        minimumLineSpacing = Self.gap
+        sectionInset = NSEdgeInsets(top: Self.gap, left: Self.gap,
+                                    bottom: Self.gap, right: Self.gap)
+        super.prepare()
+    }
+
+    override func shouldInvalidateLayout(forBoundsChange b: NSRect) -> Bool {
+        b.width != collectionView?.bounds.width
+    }
+
+    /// Drops land in a folder, not between tiles: no gap indicator.
+    override func layoutAttributesForInterItemGap(before ip: IndexPath)
+        -> NSCollectionViewLayoutAttributes?
+    {
+        nil
+    }
+}
+
+/// Quick Look thumbnails in 256…2048 px buckets.
+final class Thumbnails {
+    static let shared = Thumbnails()
+    static let buckets = [256, 512, 1024, 2048]
+
+    // ponytail: in-memory only, capped by bytes; add a disk cache if a
+    // cold 5,000-photo folder proves Quick Look's own cache too slow.
+    private let cache = NSCache<NSString, CGImage>()
+    private var covers: [URL: URL?] = [:]
+    private var durations: [URL: String] = [:]
+
+    init() { cache.totalCostLimit = 256 << 20 }
+
+    static func bucket(_ px: Double) -> Int {
+        buckets.first { Double($0) >= px } ?? 2048
+    }
+
+    private func key(_ url: URL, _ date: Date, _ b: Int) -> NSString {
+        "\(url.path)|\(date.timeIntervalSince1970)|\(b)" as NSString
+    }
+
+    /// The exact bucket if cached, else the closest other one.
+    func cached(_ item: FileItem, bucket: Int) -> (CGImage, Int)? {
+        let order = [bucket] + Self.buckets.filter { $0 > bucket }
+            + Self.buckets.filter { $0 < bucket }.reversed()
+        for b in order {
+            if let img = cache.object(forKey: key(item.url, item.modified, b))
+            {
+                return (img, b)
+            }
+        }
+        return nil
+    }
+
+    @discardableResult
+    func load(_ item: FileItem, bucket: Int,
+              done: @escaping @MainActor (CGImage?) -> Void)
+        -> QLThumbnailGenerator.Request
+    {
+        let size = CGSize(width: bucket, height: bucket)
+        let req = QLThumbnailGenerator.Request(
+            fileAt: item.url, size: size, scale: 1,
+            representationTypes: .all)
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: req) {
+            rep, _ in
+            let img = rep?.cgImage
+            Task { @MainActor in
+                if let img {
+                    let k = self.key(item.url, item.modified, bucket)
+                    self.cache.setObject(img, forKey: k,
+                                         cost: img.bytesPerRow * img.height)
+                }
+                done(img)
+            }
+        }
+        return req
+    }
+
+    func cancel(_ req: QLThumbnailGenerator.Request?) {
+        if let req { QLThumbnailGenerator.shared.cancel(req) }
+    }
+
+    /// A folder's first image or video, used as its tile's cover.
+    // ponytail: covers are cached for the session; key them by folder
+    // mtime if stale covers after adding photos ever matter.
+    func cover(of folder: URL) async -> URL? {
+        if let hit = covers[folder] { return hit }
+        // Peeking inside these would raise a privacy prompt per folder.
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let guarded = ["Desktop", "Documents", "Downloads", "Library"]
+            .map { home.appendingPathComponent($0).path }
+        if guarded.contains(folder.path) { return nil }
+        let found = await Self.findCover(folder)
+        covers[folder] = found
+        return found
+    }
+
+    @concurrent private static func findCover(_ folder: URL) async -> URL? {
+        let items = (try? await Listing.list(folder, hidden: false)) ?? []
+        return items.filter { $0.isImage || $0.isVideo }
+            .min { $0.name.localizedStandardCompare($1.name)
+                == .orderedAscending }?.url
+    }
+
+    func duration(of url: URL) async -> String? {
+        if let hit = durations[url] { return hit }
+        guard let secs = await Self.seconds(url) else { return nil }
+        let s = Int(secs.rounded())
+        let text = s >= 3600
+            ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+            : String(format: "%d:%02d", s / 60, s % 60)
+        durations[url] = text
+        return text
+    }
+
+    @concurrent private static func seconds(_ url: URL) async -> Double? {
+        let d = try? await AVURLAsset(url: url).load(.duration)
+        return d.map(\.seconds).flatMap { $0.isFinite ? $0 : nil }
+    }
+}
+
+/// Tile: square thumbnail layer, badges, one-line name underneath.
+final class TileItem: NSCollectionViewItem {
+    let thumb = NSView()
+    let name = NSTextField(labelWithString: "")
+    let badge = TileItem.pill()
+    let duration = TileItem.pill()
+    private var request: QLThumbnailGenerator.Request?
+    private var shown: URL?
+    private var bucket = 0
+    private var side = 200.0
+    var labelHeight = 20.0
+
+    private static func pill() -> NSTextField {
+        let f = NSTextField(labelWithString: "")
+        f.font = .systemFont(ofSize: 10, weight: .semibold)
+        f.textColor = .white
+        f.drawsBackground = true
+        f.backgroundColor = .black.withAlphaComponent(0.55)
+        f.wantsLayer = true
+        f.layer?.cornerRadius = 4
+        f.isHidden = true
+        return f
+    }
+
+    override func loadView() {
+        let v = TileView()
+        v.item = self
+        thumb.wantsLayer = true
+        thumb.layer?.cornerRadius = 8
+        thumb.layer?.cornerCurve = .continuous
+        thumb.layer?.masksToBounds = true
+        thumb.layer?.contentsGravity = .resizeAspectFill
+        thumb.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+        name.alignment = .center
+        name.lineBreakMode = .byTruncatingMiddle
+        name.font = .systemFont(ofSize: 11)
+        name.wantsLayer = true
+        name.layer?.cornerRadius = 4
+        name.cell?.truncatesLastVisibleLine = true
+        for sub in [thumb, name, badge, duration] { v.addSubview(sub) }
+        view = v
+    }
+
+    override var isSelected: Bool { didSet { paintSelection() } }
+
+    private func paintSelection() {
+        thumb.layer?.borderWidth = isSelected ? 3 : 0
+        thumb.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        name.drawsBackground = isSelected && !name.isEditable
+        name.backgroundColor = .controlAccentColor
+        name.textColor = isSelected && !name.isEditable ? .white : .labelColor
+    }
+
+    func configure(_ entry: Entry, side: Double, fit: Bool, cut: Bool,
+                   names: Bool)
+    {
+        self.side = side
+        labelHeight = names ? 20 : 0
+        name.isHidden = !names
+        if !name.isEditable { name.stringValue = entry.item.name }
+        badge.stringValue = entry.badge.map { " \($0) " } ?? ""
+        badge.isHidden = entry.badge == nil
+        thumb.layer?.contentsGravity = fit ? .resizeAspect : .resizeAspectFill
+        view.alphaValue = cut ? 0.5 : 1
+        paintSelection()
+        if shown != entry.id {
+            shown = entry.id
+            bucket = 0
+            thumb.layer?.contents = nil
+            duration.isHidden = true
+            if entry.item.isVideo { loadDuration(entry.item.url) }
+        }
+        loadThumbnail(entry)
+        view.needsLayout = true
+    }
+
+    private func loadDuration(_ url: URL) {
+        Task {
+            let text = await Thumbnails.shared.duration(of: url)
+            guard shown == url, let text else { return }
+            duration.stringValue = " \(text) "
+            duration.isHidden = false
+            view.needsLayout = true
+        }
+    }
+
+    /// Shows the best cached bucket at once, then loads the right one.
+    func loadThumbnail(_ entry: Entry) {
+        let scale = view.window?.backingScaleFactor ?? 2
+        let want = Thumbnails.bucket(side * scale)
+        guard want > bucket else { return }
+        let thumbs = Thumbnails.shared
+        if entry.item.isFolder {
+            Task {
+                let cover = await thumbs.cover(of: entry.item.url)
+                guard shown == entry.id else { return }
+                let item = cover.map(Listing.item) ?? entry.item
+                fetch(item, want: want, id: entry.id)
+            }
+        } else {
+            fetch(entry.item, want: want, id: entry.id)
+        }
+    }
+
+    private func fetch(_ item: FileItem, want: Int, id: URL) {
+        if let (img, b) = Thumbnails.shared.cached(item, bucket: want) {
+            thumb.layer?.contents = img
+            bucket = b
+            if b >= want { return }
+        }
+        Thumbnails.shared.cancel(request)
+        request = Thumbnails.shared.load(item, bucket: want) { [weak self] in
+            guard let self, self.shown == id, let img = $0 else { return }
+            self.thumb.layer?.contents = img
+            self.bucket = want
+        }
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        Thumbnails.shared.cancel(request)
+        request = nil
+        shown = nil
+        name.isEditable = false
+    }
+
+    /// Inline rename with the base name selected.
+    func beginRename(delegate: NSTextFieldDelegate) {
+        name.isEditable = true
+        name.isSelectable = true
+        name.drawsBackground = true
+        name.backgroundColor = .textBackgroundColor
+        name.textColor = .textColor
+        name.delegate = delegate
+        view.window?.makeFirstResponder(name)
+        let base = (name.stringValue as NSString).deletingPathExtension
+        name.currentEditor()?.selectedRange = NSRange(
+            location: 0, length: (base as NSString).length)
+    }
+
+    func endRename() {
+        name.isEditable = false
+        name.isSelectable = false
+        paintSelection()
+    }
+}
+
+/// Manual layout for a tile (flipped: thumbnail on top).
+final class TileView: NSView {
+    weak var item: TileItem?
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        guard let item else { return }
+        let w = bounds.width
+        let side = w
+        item.thumb.frame = NSRect(x: 0, y: 0, width: w, height: side)
+        item.name.frame = NSRect(x: 2, y: side + 2, width: w - 4,
+                                 height: item.labelHeight - 4)
+        for (pill, top) in [(item.badge, true), (item.duration, false)] {
+            pill.sizeToFit()
+            let s = pill.frame.size
+            pill.frame.origin = top ? NSPoint(x: 6, y: 6)
+                : NSPoint(x: w - s.width - 6, y: side - s.height - 6)
+        }
+    }
+}
+
+/// The grid: unmodified keys, double-click, pinch, context menu.
+final class GridView: NSCollectionView {
+    var onKey: ((NSEvent) -> Bool)?
+    var onOpen: ((Int) -> Void)?
+    var onSelect: (() -> Void)?
+    var onPinch: ((Double) -> Void)?
+    var contextMenu: (() -> NSMenu)?
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        if onKey?(event) == true { return }
+        super.keyDown(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        if event.clickCount == 2,
+           let ip = indexPathForItem(at: convert(event.locationInWindow,
+                                                 from: nil))
+        {
+            onOpen?(ip.item)
+        }
+    }
+
+    override func magnify(with event: NSEvent) {
+        onPinch?(Double(event.magnification))
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        window?.makeFirstResponder(self)
+        let p = convert(event.locationInWindow, from: nil)
+        if let ip = indexPathForItem(at: p), !selectionIndexPaths.contains(ip)
+        {
+            selectionIndexPaths = [ip]
+            onSelect?()
+        }
+        return contextMenu?()
+    }
+}
