@@ -176,7 +176,7 @@ final class GridController: NSObject, BrowserView, NSCollectionViewDataSource,
                         pasteboardWriterForItemAt ip: IndexPath)
         -> (any NSPasteboardWriting)?
     {
-        shown[ip.item].item.url as NSURL
+        DragOut.writer(for: shown[ip.item])
     }
 
     func collectionView(_ cv: NSCollectionView,
@@ -185,7 +185,7 @@ final class GridController: NSObject, BrowserView, NSCollectionViewDataSource,
                         forItemsAt ips: Set<IndexPath>)
     {
         // The rest of each set rides along with the displayed file.
-        let extra = ips.flatMap { shown[$0.item].urls.dropFirst() }
+        let extra = ips.flatMap { DragOut.extras(for: shown[$0.item]) }
         if !extra.isEmpty {
             session.draggingPasteboard.writeObjects(extra.map { $0 as NSURL })
         }

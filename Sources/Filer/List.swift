@@ -224,14 +224,15 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
     func outlineView(_ ov: NSOutlineView, pasteboardWriterForItem item: Any)
         -> (any NSPasteboardWriting)?
     {
-        renaming == nil ? (item as? Row)?.entry.item.url as NSURL? : nil
+        guard renaming == nil, let row = item as? Row else { return nil }
+        return DragOut.writer(for: row.entry)
     }
 
     func outlineView(_ ov: NSOutlineView, draggingSession: NSDraggingSession,
                      willBeginAt p: NSPoint, forItems items: [Any])
     {
-        let extra = items.compactMap { ($0 as? Row)?.entry.urls.dropFirst() }
-            .flatMap { $0 }
+        let extra = items.compactMap { $0 as? Row }
+            .flatMap { DragOut.extras(for: $0.entry) }
         if !extra.isEmpty {
             draggingSession.draggingPasteboard.writeObjects(
                 extra.map { $0 as NSURL })

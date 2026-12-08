@@ -315,3 +315,97 @@ private func movie(_ url: URL, _ type: AVFileType) async throws {
         try await MediaFields.write(new, was: got, to: entry([url]))
     }
 }
+
+@Test func strippedCopyHasNoMetadataButKeepsPixelsAndOrientation()
+    throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("geo.jpg")
+    try photo(url, .jpeg)
+    // An XMP description too.
+    let src = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+    let meta = CGImageMetadataCreateMutable()
+    CGImageMetadataSetValueMatchingImageProperty(
+        meta, iptcKey, kCGImagePropertyIPTCCaptionAbstract,
+        "secret" as CFString)
+    let tagged = dir.appendingPathComponent("tagged.jpg")
+    let dst = try #require(CGImageDestinationCreateWithURL(
+        tagged as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+    #expect(CGImageDestinationCopyImageSource(dst, src, [
+        kCGImageDestinationMetadata: meta,
+        kCGImageDestinationMergeMetadata: true,
+    ] as CFDictionary, nil))
+    let original = try Data(contentsOf: tagged)
+
+    let copy = try Strip.copy(of: tagged, into:
+        dir.appendingPathComponent("out"))
+    #expect(copy.lastPathComponent == "tagged.jpg")
+    #expect(try Data(contentsOf: tagged) == original)
+    let p = props(copy)
+    #expect(p[kCGImagePropertyGPSDictionary] == nil)
+    #expect(p[iptcKey] == nil)
+    #expect(dict(p, tiffKey)[kCGImagePropertyTIFFMake] == nil)
+    #expect(dict(p, exifKey)[kCGImagePropertyExifLensModel] == nil)
+    #expect(dict(p, exifKey)[kCGImagePropertyExifDateTimeOriginal] == nil)
+    #expect(p[kCGImagePropertyOrientation] as? Int == 6)
+    #expect(p[kCGImagePropertyProfileName] as? String
+        == props(tagged)[kCGImagePropertyProfileName] as? String)
+    let xmp = CGImageSourceCopyMetadataAtIndex(
+        CGImageSourceCreateWithURL(copy as CFURL, nil)!, 0, nil)
+    #expect(xmp.flatMap { CGImageMetadataCopyStringValueWithPath(
+        $0, nil, "dc:description" as CFString) } == nil)
+    #expect(try pixels(copy) == pixels(tagged))
+    #expect(Strip.isClean(copy))
+    #expect(!Strip.isClean(tagged))
+}
+
+@Test(arguments: [("png", UTType.png), ("heic", .heic), ("tif", .tiff)])
+func otherPhotoFormatsStripClean(ext: String, type: UTType) throws {
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("a.\(ext)")
+    try photo(url, type)
+    #expect(!Strip.isClean(url))
+    let copy = try Strip.copy(of: url, into:
+        dir.appendingPathComponent("out"))
+    #expect(Strip.isClean(copy))
+    #expect(props(copy)[kCGImagePropertyOrientation] as? Int == 6)
+    if ext != "heic" { #expect(try pixels(copy) == pixels(url)) }
+}
+
+// Drops act on what `DropRules.operation(_:into:)` resolves; perform
+// itself is not called here because its Transfer registers on the shared
+// undo manager, which the FileOps undo test drives in parallel.
+@Test func aStrippedDragCopyDropsAsItsOriginalSet() throws {
+    UserDefaults.standard.register(defaults: [DragOut.key: true])
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let jpg = dir.appendingPathComponent("IMG_3.JPG")
+    let raw = dir.appendingPathComponent("IMG_3.CR3")
+    try photo(jpg, .jpeg)
+    try Data("raw".utf8).write(to: raw)
+    let set = entry([jpg, raw])
+
+    let dragged = try #require(DragOut.writer(for: set) as URL?)
+    defer {
+        try? FileManager.default.removeItem(
+            at: dragged.deletingLastPathComponent())
+    }
+    #expect(dragged != jpg)
+    #expect(dragged.lastPathComponent == "IMG_3.JPG")
+    #expect(Strip.isClean(dragged))
+    #expect(DragOut.extras(for: set).isEmpty)
+    #expect(DragOut.originals([dragged]) == [jpg, raw])
+    // Dropped back into the photo's own folder it is already there; a
+    // drop elsewhere moves the original set.
+    #expect(DropRules.operation([dragged], into: dir) == nil)
+    let sub = dir.appendingPathComponent("sub")
+    try FileManager.default.createDirectory(
+        at: sub, withIntermediateDirectories: false)
+    #expect(DropRules.operation([dragged], into: sub) == .move)
+    // A RAW is dragged as is, with its set.
+    let rawOnly = entry([raw, jpg])
+    #expect(DragOut.writer(for: rawOnly) as URL? == raw)
+    #expect(DragOut.extras(for: rawOnly) == [jpg])
+}

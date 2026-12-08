@@ -94,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("View", "Show Names", "toggleNames:"),
         m("View", "Group File Sets", "toggleGrouping:"),
         m("View", "Blur Images", "toggleBlur:", "b", [.command, .shift]),
+        m("View", "Strip Metadata When Dragging", "toggleStrip:"),
         m("View", "-"),
         m("View", "Sort by Name", "sortBy:", tag: SortKey.name.rawValue),
         m("View", "Sort by Date Modified", "sortBy:",
@@ -199,6 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        UserDefaults.standard.register(defaults: [DragOut.key: true])
+        DragOut.cleanUp()
         NSApp.mainMenu = Self.buildMenu()
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) {
             Shortcut.enterAsReturn($0)
@@ -308,9 +311,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UserDefaults.standard.set(!Blur.isOn, forKey: Blur.key)
     }
 
+    @objc func toggleStrip(_ sender: Any?) {
+        UserDefaults.standard.set(!DragOut.isOn, forKey: DragOut.key)
+    }
+
     @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleBlur(_:)) {
             item.state = Blur.isOn ? .on : .off
+        } else if item.action == #selector(toggleStrip(_:)) {
+            item.state = DragOut.isOn ? .on : .off
         }
         return true
     }
@@ -335,6 +344,7 @@ struct SettingsView: View {
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
     @AppStorage(Blur.key) private var blur = false
+    @AppStorage(DragOut.key) private var strip = true
 
     var body: some View {
         TabView {
@@ -344,6 +354,8 @@ struct SettingsView: View {
                     choose("Video editor (⌘E)", $videoEditor, app: true)
                     choose("New windows open", $newWindowFolder, app: false)
                     Toggle("Blur all images and videos", isOn: $blur)
+                    Toggle("Strip metadata from photos dragged out",
+                           isOn: $strip)
                 }
                 .formStyle(.grouped)
                 .frame(width: 520)
