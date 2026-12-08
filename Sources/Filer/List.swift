@@ -154,6 +154,9 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
                 + (e.badge.map { "  · \($0)" } ?? "")
             cell.imageView?.image = NSWorkspace.shared.icon(
                 forFile: e.item.url.path)
+            cell.imageView.map {
+                Blur.apply($0, radius: 3, media: Blur.applies(to: e.item))
+            }
             if let (img, _) = Thumbnails.shared.cached(e.item, bucket: 256) {
                 cell.imageView?.image = NSImage(cgImage: img, size: .zero)
             } else if e.item.isImage || e.item.isVideo {

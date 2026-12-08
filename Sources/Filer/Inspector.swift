@@ -142,6 +142,7 @@ struct ImagePreview: View {
     let neighbors: [FileItem]
     @State private var image: CGImage?
     @Environment(\.displayScale) private var scale
+    @AppStorage(Blur.key) private var blur = false
 
     var body: some View {
         GeometryReader { geo in
@@ -150,6 +151,8 @@ struct ImagePreview: View {
                 if let image {
                     Image(decorative: image, scale: 1).resizable()
                         .scaledToFit()
+                        .blur(radius: blur ? 30 : 0, opaque: true)
+                        .clipped()
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -175,6 +178,7 @@ struct ImagePreview: View {
 struct VideoPreview: NSViewRepresentable {
     let url: URL
     let model: BrowserModel
+    @AppStorage(Blur.key) private var blur = false
 
     func makeNSView(context: Context) -> AVPlayerView {
         let v = AVPlayerView()
@@ -190,6 +194,7 @@ struct VideoPreview: NSViewRepresentable {
             v.player = AVPlayer(url: url)
         }
         model.playerView = v
+        Blur.apply(v, radius: 30)
     }
 
     static func dismantleNSView(_ v: AVPlayerView, coordinator: ()) {
@@ -220,6 +225,7 @@ struct QuickLookPreview: NSViewRepresentable {
 struct ThumbCell: View {
     let item: FileItem
     @State private var image: CGImage?
+    @AppStorage(Blur.key) private var blur = false
 
     var body: some View {
         Color.secondary.opacity(0.15)
@@ -227,6 +233,8 @@ struct ThumbCell: View {
                 if let image {
                     Image(decorative: image, scale: 1).resizable()
                         .scaledToFill()
+                        .blur(radius: blur && Blur.applies(to: item)
+                              ? 8 : 0, opaque: true)
                 }
             }
             .aspectRatio(1, contentMode: .fit)

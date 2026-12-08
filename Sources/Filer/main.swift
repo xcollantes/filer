@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("View", "Fit Whole Image", "toggleFit:"),
         m("View", "Show Names", "toggleNames:"),
         m("View", "Group File Sets", "toggleGrouping:"),
+        m("View", "Blur Images", "toggleBlur:", "b", [.command, .shift]),
         m("View", "-"),
         m("View", "Sort by Name", "sortBy:", tag: SortKey.name.rawValue),
         m("View", "Sort by Date Modified", "sortBy:",
@@ -203,6 +204,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Shortcut.enterAsReturn($0)
         }
         restoreTabs()
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil,
+            queue: .main) { _ in MainActor.assumeIsolated { Blur.refresh() } }
         // MXF / pro codecs and installed Media Extensions (BRAW, R3D).
         Task.detached(priority: .utility) {
             MTRegisterProfessionalVideoWorkflowFormatReaders()
@@ -300,6 +304,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if controllers.isEmpty { newWindow(nil) }
     }
 
+    @objc func toggleBlur(_ sender: Any?) {
+        UserDefaults.standard.set(!Blur.isOn, forKey: Blur.key)
+    }
+
+    @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleBlur(_:)) {
+            item.state = Blur.isOn ? .on : .off
+        }
+        return true
+    }
+
     @objc func showSettings(_ sender: Any?) {
         if settings == nil {
             let w = NSWindow(contentViewController: NSHostingController(
@@ -319,6 +334,7 @@ struct SettingsView: View {
     @AppStorage("imageEditor") private var imageEditor = ""
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
+    @AppStorage(Blur.key) private var blur = false
 
     var body: some View {
         TabView {
@@ -327,6 +343,7 @@ struct SettingsView: View {
                     choose("Image editor (⌘E)", $imageEditor, app: true)
                     choose("Video editor (⌘E)", $videoEditor, app: true)
                     choose("New windows open", $newWindowFolder, app: false)
+                    Toggle("Blur all images and videos", isOn: $blur)
                 }
                 .formStyle(.grouped)
                 .frame(width: 520)

@@ -218,6 +218,7 @@ final class TileItem: NSCollectionViewItem {
         badge.stringValue = entry.badge.map { " \($0) " } ?? ""
         badge.isHidden = entry.badge == nil
         thumb.layer?.contentsGravity = fit ? .resizeAspect : .resizeAspectFill
+        Blur.apply(thumb, media: Blur.applies(to: entry.item))
         view.alphaValue = cut ? 0.5 : 1
         paintSelection()
         if shown != entry.id {
@@ -303,6 +304,38 @@ final class TileItem: NSCollectionViewItem {
 }
 
 /// Manual layout for a tile (flipped: thumbnail on top).
+/// View › Blur Images: blurs image and video files (thumbnails, preview,
+/// player); folders and other files stay sharp. AppKit views opt in by
+/// carrying `Blur.id`; SwiftUI ones read the "blurImages" default.
+enum Blur {
+    static let key = "blurImages"
+    static let id = NSUserInterfaceItemIdentifier("blurrable")
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+    private static var applied = false
+
+    static func applies(to item: FileItem) -> Bool {
+        item.isImage || item.isVideo
+    }
+
+    static func apply(_ v: NSView, radius: Double = 18, media: Bool = true) {
+        v.identifier = media ? id : nil
+        v.layerUsesCoreImageFilters = true
+        v.contentFilters = isOn && media ? [CIFilter(name: "CIGaussianBlur",
+            parameters: [kCIInputRadiusKey: radius])!] : []
+    }
+
+    /// Re-applies to every open window when the setting changes.
+    static func refresh() {
+        guard isOn != applied else { return }
+        applied = isOn
+        func walk(_ v: NSView) {
+            if v.identifier == id { apply(v) }
+            v.subviews.forEach(walk)
+        }
+        NSApp.windows.compactMap(\.contentView).forEach(walk)
+    }
+}
+
 final class TileView: NSView {
     weak var item: TileItem?
     override var isFlipped: Bool { true }
