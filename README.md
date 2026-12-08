@@ -104,6 +104,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘1 / ⌘2                | Grid / list                                      |
 | ⌘+ / ⌘− / pinch        | Tile size (80–600 pt)                            |
 | ⇧⌘P / ⌘I               | Side preview / jump to its info                  |
+| ⌘↩ / Esc               | Save / revert metadata edits in the side panel   |
 | ⇧⌘.                    | Show hidden files                                |
 | ⌘[ / ⌘] / ⌘↑           | Back / forward / enclosing folder                |
 | ⇧⌘G                    | Go to Folder (Tab completes the path)            |
@@ -136,6 +137,24 @@ use moves to the new command, so no two commands share one.
   move deletes the source only after the copy is verified. Cancelling a
   copy removes only its own partial item. Undoing a creation moves it to
   the Trash.
+- **Metadata.** The side panel edits a photo's or video's description,
+  title, keywords, creator, copyright and date taken, and can remove its
+  location. JPEG and HEIC are rewritten in place without re-encoding,
+  PNG is re-encoded losslessly, and the values land in XMP, EXIF and
+  IPTC alike. RAW files are never touched: edits go to `<name>.xmp`
+  beside them (a RAW+JPEG set gets both). MOV/MP4 are re-exported
+  without re-encoding, with progress in the toolbar; MP4 can't store
+  keywords. TIFF stays read-only. ⌘Z restores the original file; a
+  sidecar Filer created goes to the Trash.
+- **Strip on drag.** With View › Strip Metadata When Dragging on (the
+  default), JPEG, HEIC, PNG and TIFF photos dragged out of Filer (into a
+  browser upload, Mail, Finder) are metadata-free copies: no GPS,
+  camera, dates, captions or XMP, only orientation and colour profile.
+  JPEG keeps its exact image data; PNG and TIFF are re-encoded
+  losslessly, HEIC at high quality. Sidecars and Live Photo movies stay
+  behind. RAW, video and other files are dragged as originals. A drop
+  back into Filer moves or copies the originals; a drop on Finder gets
+  the copy, so turn the setting off to drag originals there.
 - **Quick Move.** Drop folders into the sidebar's Quick Move section
   (or File › Add to Quick Move), reorder by dragging, remove with a
   right-click.
@@ -152,9 +171,12 @@ Sources/Filer/
   GridController.swift  grid data source, drag & drop, inline rename
   List.swift            NSOutlineView list
   FileOps.swift         copy engine, moves/trash, undo, conflicts, HUD
-  Pasteboard.swift      cut/copy/paste decisions, drop rules
+  Pasteboard.swift      cut/copy/paste decisions, drop rules, drag-out
+                        metadata stripping
   Sidebar.swift         Favorites, Quick Move, Locations
-  Inspector.swift       side preview, player keys, metadata
+  Inspector.swift       side preview, player keys, metadata editor
+  Metadata.swift        info rows, photo + sidecar metadata read/write
+  VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
