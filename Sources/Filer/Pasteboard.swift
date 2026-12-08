@@ -196,10 +196,11 @@ nonisolated enum Strip {
     ].map { $0 as String })
 
     /// Copies the photo at `url` into `dir` (same name) keeping only its
-    /// pixels, orientation and colour profile. JPEG image data is copied
-    /// as is; PNG and TIFF are re-encoded, which is lossless, and HEIC
-    /// at high quality. Throws rather than return a copy that still has
-    /// metadata.
+    /// first image's pixels, orientation and colour profile. JPEG image
+    /// data is copied as is when that comes out clean (no MPF images,
+    /// gain or depth maps); otherwise, and for PNG/TIFF/HEIC, the pixels
+    /// are re-encoded (lossless for PNG/TIFF, 0.95 for JPEG/HEIC). Throws
+    /// rather than return a copy that still has metadata.
     static func copy(of url: URL, into dir: URL) throws -> URL {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(src)
@@ -210,10 +211,14 @@ nonisolated enum Strip {
         try FileManager.default.createDirectory(
             at: dir, withIntermediateDirectories: true)
         let out = dir.appendingPathComponent(url.lastPathComponent)
-        guard let dst = CGImageDestinationCreateWithURL(
-            out as CFURL, type, 1, nil)
-        else { throw CocoaError(.fileWriteUnknown) }
+        func destination() throws -> CGImageDestination {
+            guard let d = CGImageDestinationCreateWithURL(
+                out as CFURL, type, 1, nil)
+            else { throw CocoaError(.fileWriteUnknown) }
+            return d
+        }
         if url.pathExtension.lowercased().hasPrefix("jp") {
+            let dst = try destination()
             let meta = CGImageMetadataCreateMutable()
             CGImageMetadataSetValueMatchingImageProperty(
                 meta, kCGImagePropertyTIFFDictionary,
@@ -223,10 +228,12 @@ nonisolated enum Strip {
                 kCGImageDestinationMergeMetadata: false,
                 kCGImageMetadataShouldExcludeGPS: true,
             ] as CFDictionary, nil)
-        } else {
-            // ImageIO's lossless copy keeps EXIF in these formats.
-            // ponytail: HEIC is re-encoded at 0.95 (and loses an HDR gain
-            // map); copy its HEVC data as is if that ever shows.
+        }
+        if !isClean(out) {
+            // ImageIO's lossless copy keeps EXIF in PNG/TIFF/HEIC, and
+            // extra images (MPF, gain maps) in JPEG: re-encode the pixels.
+            // ponytail: HEIC/JPEG re-encode at 0.95 drops an HDR gain map.
+            let dst = try destination()
             guard let img = CGImageSourceCreateImageAtIndex(src, 0, nil)
             else { throw CocoaError(.fileReadCorruptFile) }
             CGImageDestinationAddImage(dst, img, [
@@ -246,6 +253,8 @@ nonisolated enum Strip {
     /// dates, captions, maker notes or XMP beyond orientation.
     static func isClean(_ url: URL) -> Bool {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              CGImageSourceGetCount(src) == 1,
+              !hasAuxiliaryData(src),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil)
                 as? [String: Any]
         else { return false }
@@ -265,6 +274,24 @@ nonisolated enum Strip {
             let name = CGImageMetadataTagCopyName(tag) as String? ?? ""
             return prefix == "iio" || ["tiff", "exif"].contains(prefix)
                 && structural.contains(name)
+        }
+    }
+
+    /// Depth, matte, segmentation or HDR gain-map images riding along.
+    private static func hasAuxiliaryData(_ src: CGImageSource) -> Bool {
+        let kinds = [
+            kCGImageAuxiliaryDataTypeDepth, kCGImageAuxiliaryDataTypeDisparity,
+            kCGImageAuxiliaryDataTypePortraitEffectsMatte,
+            kCGImageAuxiliaryDataTypeSemanticSegmentationHairMatte,
+            kCGImageAuxiliaryDataTypeSemanticSegmentationSkinMatte,
+            kCGImageAuxiliaryDataTypeSemanticSegmentationTeethMatte,
+            kCGImageAuxiliaryDataTypeSemanticSegmentationGlassesMatte,
+            kCGImageAuxiliaryDataTypeSemanticSegmentationSkyMatte,
+            kCGImageAuxiliaryDataTypeHDRGainMap,
+            kCGImageAuxiliaryDataTypeISOGainMap,
+        ]
+        return kinds.contains {
+            CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, $0) != nil
         }
     }
 }

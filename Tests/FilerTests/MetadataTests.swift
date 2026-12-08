@@ -374,6 +374,31 @@ func otherPhotoFormatsStripClean(ext: String, type: UTType) throws {
     if ext != "heic" { #expect(try pixels(copy) == pixels(url)) }
 }
 
+/// A clean first page must not hide a tagged second one (multi-page
+/// TIFF, MPF JPEG): the copy keeps one image and nothing else.
+@Test func extraImagesInAPhotoAreDroppedFromTheStrippedCopy() throws {
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let single = dir.appendingPathComponent("one.tif")
+    try photo(single, .tiff)
+    let src = try #require(CGImageSourceCreateWithURL(single as CFURL, nil))
+    let img = try #require(CGImageSourceCreateImageAtIndex(src, 0, nil))
+    let gps = try #require(CGImageSourceCopyPropertiesAtIndex(src, 0, nil))
+    let url = dir.appendingPathComponent("two.tif")
+    let dst = try #require(CGImageDestinationCreateWithURL(
+        url as CFURL, UTType.tiff.identifier as CFString, 2, nil))
+    CGImageDestinationAddImage(dst, img, nil)
+    CGImageDestinationAddImage(dst, img, gps)
+    #expect(CGImageDestinationFinalize(dst))
+
+    #expect(!Strip.isClean(url))
+    let copy = try Strip.copy(of: url, into:
+        dir.appendingPathComponent("out"))
+    let out = try #require(CGImageSourceCreateWithURL(copy as CFURL, nil))
+    #expect(CGImageSourceGetCount(out) == 1)
+    #expect(Strip.isClean(copy))
+}
+
 // Drops act on what `DropRules.operation(_:into:)` resolves; perform
 // itself is not called here because its Transfer registers on the shared
 // undo manager, which the FileOps undo test drives in parallel.
