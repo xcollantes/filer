@@ -101,7 +101,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⇧⌘E                    | Eject the current volume                         |
 | ⌘D / ⇧⌘N               | Duplicate / new folder                           |
 | ⌘⌫ / ⌥⌘⌫               | Move to Trash / delete immediately (confirmed)   |
-| ⌘1 / ⌘2                | Grid / list                                      |
+| ⌃⌘1 / ⌃⌘2              | Grid / list                                      |
 | ⌘+ / ⌘− / pinch        | Tile size (80–600 pt)                            |
 | ⇧⌘P / ⌘I               | Side preview / jump to its info                  |
 | ⌘↩ / Esc               | Save / revert metadata edits in the side panel   |
@@ -110,6 +110,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⇧⌘G                    | Go to Folder (Tab completes the path)            |
 | ⌃⌘T                    | Add folder to the sidebar                        |
 | ⌘T / ⌘N                | New tab / new window                             |
+| ⌘1–⌘8 / ⌘9             | Show that tab / the last tab                     |
 | ⌘F                     | Filter the current folder                        |
 
 With one video selected in the grid: J / K / L shuttle (−4× … 4×), `,` /

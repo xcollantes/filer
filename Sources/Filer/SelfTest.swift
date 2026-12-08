@@ -238,10 +238,19 @@ enum SelfTest {
         try await wait(0.8)
         check(window.tabbedWindows?.count == tabs + 2,
               "newWindowForTab: (tab bar +) opens a tab")
+        shortcut(18, .maskCommand)
+        try await wait()
+        check(window.tabGroup?.selectedWindow === window.tabbedWindows?.first,
+              "⌘1 shows the first tab")
+        shortcut(25, .maskCommand)
+        try await wait()
+        check(window.tabGroup?.selectedWindow === window.tabbedWindows?.last,
+              "⌘9 shows the last tab")
         for w in window.tabbedWindows ?? [] where w !== window { w.close() }
         window.makeKeyAndOrderFront(nil)
         try await wait()
 
+        try await listKeys(c, slot: slot)
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
         try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),
                               slot: slot)
@@ -250,7 +259,6 @@ enum SelfTest {
     }
 
     private static func photo(_ url: URL) throws {
-        try await listKeys(c, slot: slot)
         let ctx = CGContext(
             data: nil, width: 8, height: 8, bitsPerComponent: 8,
             bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -311,14 +319,6 @@ enum SelfTest {
               "⌘Z restores the original file")
     }
 
-    /// A drag from the grid as AppKit delivers it to a drop target.
-    private final class Drop: NSObject, NSDraggingInfo {
-        let draggingPasteboard: NSPasteboard
-        let draggingLocation: NSPoint
-        let draggingDestinationWindow: NSWindow?
-        init(_ pb: NSPasteboard, at p: NSPoint, in w: NSWindow) {
-            draggingPasteboard = pb
-            draggingLocation = p
     /// Return and ⌥1 in list view.
     private static func listKeys(_ c: BrowserWindowController,
                                  slot: URL) async throws
@@ -347,6 +347,14 @@ enum SelfTest {
         try await wait()
     }
 
+    /// A drag from the grid as AppKit delivers it to a drop target.
+    private final class Drop: NSObject, NSDraggingInfo {
+        let draggingPasteboard: NSPasteboard
+        let draggingLocation: NSPoint
+        let draggingDestinationWindow: NSWindow?
+        init(_ pb: NSPasteboard, at p: NSPoint, in w: NSWindow) {
+            draggingPasteboard = pb
+            draggingLocation = p
             draggingDestinationWindow = w
         }
         var draggingSourceOperationMask: NSDragOperation { .every }

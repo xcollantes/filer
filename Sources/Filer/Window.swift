@@ -107,6 +107,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
 
     override func cancelOperation(_ sender: Any?) { content.focusBrowser() }
 
+    /// ⌘1–⌘8 pick that tab and ⌘9 the last one, as in browsers.
+    private func tab(_ n: Int) -> NSWindow? {
+        let tabs = window?.tabbedWindows ?? window.map { [$0] } ?? []
+        return n == 9 ? tabs.last : n <= tabs.count ? tabs[n - 1] : nil
+    }
+
+    @objc func selectTab(_ sender: NSMenuItem) {
+        tab(sender.tag)?.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: Go
 
     @objc func goBack(_ sender: Any?) { model.goBack() }
@@ -245,6 +255,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         switch item.action {
         case #selector(goBack(_:)): return !model.back.isEmpty
         case #selector(goForward(_:)): return !model.forward.isEmpty
+        case #selector(selectTab(_:)): return tab(item.tag) != nil
         default: return true
         }
     }

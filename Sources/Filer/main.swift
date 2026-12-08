@@ -84,8 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Edit", "-"),
         m("Edit", "Find", "focusSearch:", "f"),
 
-        m("View", "as Grid", "showGrid:", "1"),
-        m("View", "as List", "showList:", "2"),
+        m("View", "as Grid", "showGrid:", "1", [.command, .control]),
+        m("View", "as List", "showList:", "2", [.command, .control]),
         m("View", "-"),
         m("View", "Bigger Tiles", "zoomIn:", "+"),
         m("View", "Bigger Tiles", "zoomIn:", "=", hidden: true),
@@ -132,7 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           [.command, .control]),
         m("Window", "-"),
         m("Window", "Bring All to Front", "arrangeInFront:"),
+        m("Window", "-"),
     ] + (1...9).map {
+        m("Window", $0 == 9 ? "Show Last Tab" : "Show Tab \($0)",
+          "selectTab:", "\($0)", tag: $0)
+    } + (1...9).map {
         m("Quick Move", "Move to Quick Move \($0)", "quickMove:", "\($0)",
           .option, tag: $0)
     } + [m("Quick Move", "-")] + (1...9).map {
