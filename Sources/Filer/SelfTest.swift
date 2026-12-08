@@ -243,6 +243,8 @@ enum SelfTest {
         try await wait()
 
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
+        try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),
+                              slot: slot)
         try await sidebarClick(c, slot: slot)
         print("Window frame:", window.frame)
     }
@@ -306,6 +308,82 @@ enum SelfTest {
         try await wait(1)
         check(MediaFields.readImage(url).keywords == "",
               "⌘Z restores the original file")
+    }
+
+    /// A drag from the grid as AppKit delivers it to a drop target.
+    private final class Drop: NSObject, NSDraggingInfo {
+        let draggingPasteboard: NSPasteboard
+        let draggingLocation: NSPoint
+        let draggingDestinationWindow: NSWindow?
+        init(_ pb: NSPasteboard, at p: NSPoint, in w: NSWindow) {
+            draggingPasteboard = pb
+            draggingLocation = p
+            draggingDestinationWindow = w
+        }
+        var draggingSourceOperationMask: NSDragOperation { .every }
+        var draggedImageLocation: NSPoint { draggingLocation }
+        var draggedImage: NSImage? { nil }
+        var draggingSource: Any? { nil }
+        var draggingSequenceNumber: Int { 1 }
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        var draggingFormation: NSDraggingFormation = .default
+        var animatesToDestination = false
+        var numberOfValidItemsForDrop = 1
+        func enumerateDraggingItems(
+            options: NSDraggingItemEnumerationOptions, for view: NSView?,
+            classes: [AnyClass],
+            searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+            using block: (NSDraggingItem, Int,
+                          UnsafeMutablePointer<ObjCBool>) -> Void) {}
+        var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+        func resetSpringLoading() {}
+    }
+
+    /// Drags a photo from the grid onto Quick Move 1 in the sidebar.
+    private static func sidebarDrop(_ c: BrowserWindowController,
+                                    _ url: URL, slot: URL) async throws
+    {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        func depth(_ v: NSView) -> Int {
+            v.superview.map { depth($0) + 1 } ?? 0
+        }
+        let views = all(window.contentView!)
+        guard let table = views.compactMap({ $0 as? NSTableView }).first,
+              let e = c.model.entries.first(where: {
+                  $0.item.name == url.lastPathComponent }),
+              let dragged = DragOut.writer(for: e) as URL?
+        else {
+            check(false, "sidebar drop set up \(c.model.folder.path) "
+                  + "\(c.model.entries.map(\.item.name))")
+            return
+        }
+        let headers = (0..<table.numberOfRows).filter {
+            table.rowView(atRow: $0, makeIfNecessary: true)?
+                .isGroupRowStyle == true
+        }
+        guard headers.count >= 2 else { return }
+        // Upper part of the row: this used to fall through to onInsert.
+        let r = table.rect(ofRow: headers[1] + 1)
+        let p = table.convert(NSPoint(x: r.midX, y: r.midY - 0.3 * r.height),
+                              to: nil)
+        // AppKit hands the drag to the deepest view under the point that
+        // takes the dragged type.
+        let target = views.filter {
+            !$0.registeredDraggedTypes.isEmpty
+                && !$0.isHiddenOrHasHiddenAncestor
+                && $0.convert($0.bounds, to: nil).contains(p)
+        }.max { depth($0) < depth($1) }
+        let pb = NSPasteboard(name: .init("filer-selftest-drag"))
+        pb.clearContents()
+        pb.writeObjects([dragged as NSURL])
+        let info = Drop(pb, at: p, in: window)
+        _ = target?.draggingEntered(info)
+        _ = target?.draggingUpdated(info)
+        _ = target?.performDragOperation(info)
+        try await wait(1)
+        check(listing(slot) == [url.lastPathComponent],
+              "photo dropped on Quick Move 1 moves the original "
+                  + "\(listing(slot))")
     }
 
     /// Clicks the Quick Move row in the SwiftUI sidebar, then checks the

@@ -182,6 +182,9 @@ struct SidebarView: View {
                 .buttonStyle(.plain).focusable(false).help("Eject")
             }
         }
+        // Fill the cell, or drops near a row's edge fall through to
+        // onInsert, which only takes folders.
+        .frame(maxHeight: .infinity)
         .tag(url)
         .dropDestination(for: URL.self) { urls, _ in
             DropRules.perform(urls, into: url)
@@ -239,8 +242,12 @@ struct SidebarView: View {
         for p in providers {
             _ = p.loadObject(ofClass: URL.self) { url, _ in
                 let dir = try? url?.resourceValues(forKeys: [.isDirectoryKey])
-                guard let url, dir?.isDirectory == true else { return }
-                Task { @MainActor in done([url]) }
+                Task { @MainActor in
+                    guard let url, dir?.isDirectory == true else {
+                        return NSSound.beep()
+                    }
+                    done([url])
+                }
             }
         }
     }
