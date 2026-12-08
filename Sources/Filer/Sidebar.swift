@@ -7,6 +7,8 @@ import SwiftUI
     private(set) var favorites: [URL] = []
     private(set) var quickMove: [URL] = []
     private(set) var volumes: [URL] = []
+    /// Google Drive, Dropbox, OneDrive… (File Provider folders).
+    private(set) var cloud: [URL] = []
 
     init() {
         let fm = FileManager.default
@@ -42,6 +44,14 @@ import SwiftUI
         volumes = FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: [.volumeNameKey],
             options: [.skipHiddenVolumes]) ?? []
+        // iCloudDrive-* there are stale copies; iCloud is under Favorites.
+        let storage = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/CloudStorage")
+        cloud = ((try? FileManager.default.contentsOfDirectory(
+            at: storage, includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles])) ?? [])
+            .filter { !$0.lastPathComponent.hasPrefix("iCloudDrive-") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     func addFavorite(_ url: URL) {
@@ -142,6 +152,10 @@ struct SidebarView: View {
                 }
             }
             Section("Locations") {
+                ForEach(places.cloud, id: \.self) { url in
+                    let (name, account) = cloudName(url)
+                    row(url, icon: "cloud", label: name, hint: account)
+                }
                 ForEach(places.volumes, id: \.self) { url in
                     row(url, icon: url.path == "/" ? "internaldrive"
                         : "externaldrive", label: volumeName(url),
@@ -187,6 +201,16 @@ struct SidebarView: View {
     private func name(_ url: URL) -> String {
         if url.path.hasSuffix("com~apple~CloudDocs") { return "iCloud Drive" }
         return FileManager.default.displayName(atPath: url.path)
+    }
+
+    /// "GoogleDrive-me@x.com" → ("Google Drive", "me@x.com").
+    private func cloudName(_ url: URL) -> (String, String?) {
+        let parts = url.lastPathComponent.split(
+            separator: "-", maxSplits: 1).map(String.init)
+        let name = parts[0].replacing(/([a-z])([A-Z])/) {
+            "\($0.1) \($0.2)"
+        }
+        return (name, parts.count > 1 ? parts[1] : nil)
     }
 
     private func volumeName(_ url: URL) -> String {
