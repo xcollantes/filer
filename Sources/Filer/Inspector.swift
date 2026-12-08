@@ -241,24 +241,26 @@ struct ThumbCell: View {
     }
 }
 
-/// Grid keys for the side player: J/K/L shuttle, , / . frame step,
-/// Tab focuses the player (Esc comes back via the window controller).
+/// Grid keys for the side player (J/K/L, , / . and Tab by default; see
+/// Shortcuts). Esc comes back via the window controller.
 enum VideoKeys {
-    static func handle(_ key: String, model: BrowserModel, video: Entry)
+    static func handle(_ key: GridKey, model: BrowserModel, video: Entry)
         -> Bool
     {
         guard let view = model.playerView, let player = view.player,
               (player.currentItem?.asset as? AVURLAsset)?.url == video.item.url
         else { return false }
-        switch key.lowercased() {
-        case "l": player.rate = player.rate <= 0 ? 1 : min(player.rate * 2, 4)
-        case "j":
+        switch key {
+        case .playForward:
+            player.rate = player.rate <= 0 ? 1 : min(player.rate * 2, 4)
+        case .playBackward:
             player.rate = player.rate >= 0 ? -1 : max(player.rate * 2, -4)
-        case "k": player.pause()
-        case ",": player.pause(); player.currentItem?.step(byCount: -1)
-        case ".": player.pause(); player.currentItem?.step(byCount: 1)
-        case "\t": view.window?.makeFirstResponder(view)
-        default: return false
+        case .pause: player.pause()
+        case .previousFrame:
+            player.pause(); player.currentItem?.step(byCount: -1)
+        case .nextFrame: player.pause(); player.currentItem?.step(byCount: 1)
+        case .focusPlayer: view.window?.makeFirstResponder(view)
+        case .quickLook, .rename: return false
         }
         return true
     }

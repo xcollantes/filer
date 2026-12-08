@@ -116,9 +116,12 @@ With one video selected in the grid: J / K / L shuttle (−4× … 4×), `,` /
 the grid.
 
 File commands only act while the grid or list has the keyboard, so ⌘C,
-⌘V, ⌘⌫ and ⌥1 inside the rename or search field just edit text. Any
-shortcut can be remapped in System Settings › Keyboard › Keyboard Shortcuts
-› App Shortcuts.
+⌘V, ⌘⌫ and ⌥1 inside the rename or search field just edit text.
+
+Every shortcut above is a default. Filer › Settings › Shortcuts lists every
+command, menu items and grid keys alike (Space, Return, J/K/L…): click one
+and press new keys, right-click to clear or restore it. A key already in
+use moves to the new command, so no two commands share one.
 
 ## How it behaves
 
@@ -152,6 +155,7 @@ Sources/Filer/
   Pasteboard.swift      cut/copy/paste decisions, drop rules
   Sidebar.swift         Favorites, Quick Move, Locations
   Inspector.swift       side preview, player keys, metadata
+  Shortcuts.swift       rebindable shortcuts + Settings tab
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
 ```

@@ -151,8 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if spec.title == "-" { menu.addItem(.separator()); continue }
                 let item = menu.addItem(withTitle: spec.title,
                                         action: spec.action,
-                                        keyEquivalent: spec.key)
-                item.keyEquivalentModifierMask = spec.mods
+                                        keyEquivalent: "")
+                if spec.action != nil {
+                    item.identifier = .init(Command.menu(spec).id)
+                }
                 item.tag = spec.tag
                 item.isHidden = spec.hidden
                 item.allowsKeyEquivalentWhenHidden = spec.hidden
@@ -165,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             if name == "Window" { NSApp?.windowsMenu = menu }
         }
+        Shortcuts.shared.apply(to: main)
         return main
     }
 
@@ -196,6 +199,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         NSApp.mainMenu = Self.buildMenu()
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) {
+            Shortcut.enterAsReturn($0)
+        }
         restoreTabs()
         // MXF / pro codecs and installed Media Extensions (BRAW, R3D).
         Task.detached(priority: .utility) {
@@ -315,13 +321,18 @@ struct SettingsView: View {
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
 
     var body: some View {
-        Form {
-            choose("Image editor (⌘E)", $imageEditor, app: true)
-            choose("Video editor (⌘E)", $videoEditor, app: true)
-            choose("New windows open", $newWindowFolder, app: false)
+        TabView {
+            Tab("General", systemImage: "gearshape") {
+                Form {
+                    choose("Image editor (⌘E)", $imageEditor, app: true)
+                    choose("Video editor (⌘E)", $videoEditor, app: true)
+                    choose("New windows open", $newWindowFolder, app: false)
+                }
+                .formStyle(.grouped)
+                .frame(width: 520)
+            }
+            Tab("Shortcuts", systemImage: "keyboard") { ShortcutsView() }
         }
-        .formStyle(.grouped)
-        .frame(width: 480)
     }
 
     private func choose(_ label: String, _ value: Binding<String>, app: Bool)

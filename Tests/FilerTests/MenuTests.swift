@@ -1,4 +1,5 @@
 import Testing
+import AppKit
 @testable import Filer
 
 @Test func menuTableHasNoDuplicateShortcuts() {
@@ -15,4 +16,53 @@ import Testing
 @Test func everyMenuItemSitsInAKnownMenu() {
     let menus = Set(AppDelegate.menuOrder)
     #expect(AppDelegate.menuTable.allSatisfy { menus.contains($0.menu) })
+}
+
+@Test func defaultShortcutsNeverCollideAcrossMenusAndGridKeys() {
+    let keys = Command.all.compactMap(\.fallback)
+    #expect(Set(keys).count == keys.count)
+    #expect(Command.all.allSatisfy { Command.groups.contains($0.group) })
+}
+
+@Test func rebindingTakesTheKeyOffTheOtherCommandAndPersists() throws {
+    let suite = "filer-test-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = Shortcuts(store: defaults)
+    let cut = try #require(Command.all.first { $0.title == "Cut" })
+    let quickLook = GridKey.quickLook.command
+    let cmdX = try #require(cut.fallback)
+
+    #expect(store.set(cmdX, for: quickLook) == ["Cut"])
+    #expect(store.shortcut(for: cut) == nil)
+    #expect(store.shortcut(for: quickLook)?.display == "⌘X")
+
+    let reloaded = Shortcuts(store: defaults)
+    #expect(reloaded.shortcut(for: quickLook) == cmdX)
+    #expect(reloaded.shortcut(for: cut) == nil)
+
+    reloaded.resetAll()
+    #expect(reloaded.shortcut(for: cut) == cmdX)
+    #expect(Shortcuts(store: defaults).shortcut(for: quickLook)?.key == " ")
+}
+
+@Test func shortcutsDisplayLikeMenus() {
+    #expect(Shortcut(key: "1", mods: [.option, .shift]).display == "⌥⇧1")
+    #expect(Shortcut(key: "\u{8}", mods: .command).display == "⌘⌫")
+    #expect(Shortcut(key: " ", mods: []).display == "Space")
+}
+
+@Test @MainActor func enterKeyFiresAMenuItemBoundToReturn() throws {
+    let cg = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 76,
+                                  keyDown: true))
+    cg.flags = .maskShift
+    let enter = try #require(NSEvent(cgEvent: cg))
+    let menu = NSMenu()
+    let item = menu.addItem(withTitle: "Open",
+                            action: #selector(NSText.selectAll(_:)),
+                            keyEquivalent: "\r")
+    item.keyEquivalentModifierMask = .shift
+    item.target = NSTextView()
+    #expect(!menu.performKeyEquivalent(with: enter))
+    #expect(menu.performKeyEquivalent(with: Shortcut.enterAsReturn(enter)))
 }

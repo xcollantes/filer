@@ -115,16 +115,14 @@ final class ContentController: NSViewController, NSMenuItemValidation {
     // MARK: Keys (unmodified keys only reach here from the grid/list)
 
     func handleKey(_ e: NSEvent) -> Bool {
-        guard e.modifierFlags.isDisjoint(with: [.command, .option, .control])
-        else { return false }
-        switch e.keyCode {
-        case 49: togglePreviewPanel(nil); return true  // Space
-        case 36, 76: renameSelection(nil); return true  // Return / Enter
-        default: break
+        switch Shortcuts.shared.gridKey(for: e) {
+        case .quickLook: togglePreviewPanel(nil); return true
+        case .rename: renameSelection(nil); return true
+        case let key?:
+            guard let video = videoTarget else { return false }
+            return VideoKeys.handle(key, model: model, video: video)
+        case nil: return false
         }
-        guard let chars = e.charactersIgnoringModifiers, chars.count == 1,
-              let video = videoTarget else { return false }
-        return VideoKeys.handle(chars, model: model, video: video)
     }
 
     private var videoTarget: Entry? {
