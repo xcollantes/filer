@@ -20,6 +20,8 @@ build:
 app: build
 	mkdir -p $(APP)/Contents/MacOS
 	cp Info.plist $(APP)/Contents/Info.plist
+	mkdir -p $(APP)/Contents/Resources
+	cp Resources/Filer.icns $(APP)/Contents/Resources/
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/Filer" \
 		$(APP)/Contents/MacOS/Filer
 	codesign --force $(CSFLAGS) --sign "$(SIGN)" $(APP)

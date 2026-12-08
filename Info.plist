@@ -8,6 +8,8 @@
     <string>Filer</string>
     <key>CFBundleDisplayName</key>
     <string>Filer</string>
+    <key>CFBundleIconFile</key>
+    <string>Filer</string>
     <key>CFBundleExecutable</key>
     <string>Filer</string>
     <key>CFBundlePackageType</key>
