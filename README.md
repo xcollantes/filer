@@ -5,6 +5,27 @@ cut/copy/paste, dense square thumbnails, a large side preview, Quick Move
 keys for culling, and RAW+JPEG / Live Photo / sidecar files kept together
 as one set. AppKit window shell with SwiftUI panels, Apple frameworks only.
 
+## How it differs from Finder
+
+- **Cut and paste.** Finder has no ⌘X for files. In Filer ⌘X then ⌘V
+  moves them, across tabs and windows.
+- **Previews on the side.** Finder's Gallery view puts the preview in the
+  center. Filer shows it in a side panel and the grid stays in view.
+- **Bigger thumbnails, less padding.** Square tiles fill each row edge to
+  edge, 80–600 pt, instead of small icons with wide gaps.
+- **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
+  and every action moves, copies or trashes the whole set.
+- **Quick Move.** ⌥1–⌥9 move the selection to a numbered folder and select
+  the next item, for culling without dragging.
+- **Video keys.** J/K/L shuttle and `,` / `.` frame step play a clip in the
+  side panel without leaving the grid.
+- **App-wide undo.** ⌘Z undoes any file operation from any window.
+- **Conflicts first.** Name clashes are settled before anything moves, not
+  halfway through a copy.
+- **Paste images.** Pasting copied image data saves it as a file.
+- **Safe shortcuts.** File keys only act on the grid or list, so ⌘⌫ in a
+  rename or search field just edits text.
+
 Status: milestone M1 ("daily driver"). Media edits, crop and the command
 palette (M2) and the remaining Finder parity (M3) are not built yet. The
 full design lives in `docs/superpowers/specs/2026-12-07-filer-design.md`.
