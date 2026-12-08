@@ -7,6 +7,8 @@ nonisolated enum Change: Sendable, Equatable {
     case moved(from: URL, to: URL)
     case created(URL)
     case trashed(from: URL, to: URL)
+    /// A file rewritten in place; `backup` holds the other version.
+    case swapped(URL, backup: URL)
 
     /// Where the item is now, if it is still in sight.
     var location: URL? {
@@ -14,6 +16,7 @@ nonisolated enum Change: Sendable, Equatable {
         case .moved(_, let to): to
         case .created(let url): url
         case .trashed: nil
+        case .swapped(let url, _): url
         }
     }
 }
@@ -132,6 +135,13 @@ nonisolated enum FileOps {
                 }
             case .created(let url):
                 return try trash(url)
+            case .swapped(let url, let backup):
+                if renamex_np(url.path, backup.path, UInt32(RENAME_SWAP))
+                    != 0
+                {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+                return change
             }
         }
     }
@@ -155,7 +165,7 @@ nonisolated final class CopyProgress: Sendable {
         state.withLock { $0.base = $0.done; $0.current = 0 }
     }
 
-    fileprivate func setCurrent(_ bytes: Int64) {
+    func setCurrent(_ bytes: Int64) {
         state.withLock {
             $0.current = bytes
             $0.done = max($0.done, $0.base + bytes)

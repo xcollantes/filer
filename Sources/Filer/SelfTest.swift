@@ -132,6 +132,7 @@ enum SelfTest {
         for n in ["a.jpg", "b.jpg", "IMG_1.CR3", "IMG_1.JPG", "trash.jpg"] {
             try Data(n.utf8).write(to: dir.appendingPathComponent(n))
         }
+        try photo(dir.appendingPathComponent("photo.jpg"))
         defer { try? fm.removeItem(at: dir) }
         let savedSlots = Places.shared.quickMove.filter {
             !$0.path.contains("filer-selftest-")
@@ -241,8 +242,70 @@ enum SelfTest {
         window.makeKeyAndOrderFront(nil)
         try await wait()
 
+        try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
         try await sidebarClick(c, slot: slot)
         print("Window frame:", window.frame)
+    }
+
+    private static func photo(_ url: URL) throws {
+        let ctx = CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let dst = CGImageDestinationCreateWithURL(
+            url as CFURL, "public.jpeg" as CFString, 1, nil)!
+        CGImageDestinationAddImage(dst, ctx.makeImage()!, nil)
+        CGImageDestinationFinalize(dst)
+    }
+
+    /// Types keywords into the side panel: Esc reverts and focuses the
+    /// grid, ⌘↩ saves into the file, ⌘Z restores it.
+    private static func metadataEdit(_ c: BrowserWindowController,
+                                     _ url: URL) async throws
+    {
+        func field(_ v: NSView) -> NSTextField? {
+            if let f = v as? NSTextField,
+               f.placeholderString == "comma separated" { return f }
+            return v.subviews.lazy.compactMap(field).first
+        }
+        func type(_ text: String) async throws -> NSTextView? {
+            guard let f = field(window.contentView!) else { return nil }
+            window.makeFirstResponder(f)
+            let editor = window.firstResponder as? NSTextView
+            editor?.insertText(text, replacementRange: NSRange(
+                location: 0, length: 0))
+            try await wait(1)
+            return editor
+        }
+        let grid = c.content.grid.grid
+        select(c, "photo.jpg")
+        try await wait(1)
+        check(field(window.contentView!) != nil, "metadata field found")
+        // SwiftUI only sees Esc and ⌘↩ in the key window.
+        guard NSApp.isActive, window.isKeyWindow else {
+            print("SKIP metadata keys (app inactive: screen locked?)")
+            return
+        }
+        _ = try await type("dropped")
+        key(53, "\u{1B}")
+        try await wait()
+        check(window.firstResponder === grid,
+              "Esc in a metadata field focuses the grid")
+        check(field(window.contentView!)?.stringValue == "",
+              "Esc reverts the edit")
+        check(MediaFields.readImage(url).keywords == "",
+              "Esc writes nothing")
+
+        _ = try await type("selftest")
+        key(36, "\r", nil, .command)
+        try await wait(1.5)
+        check(MediaFields.readImage(url).keywords == "selftest",
+              "⌘↩ saves keywords into the file")
+        check(window.firstResponder === grid, "save focuses the grid")
+        shortcut(6, .maskCommand)
+        try await wait(1)
+        check(MediaFields.readImage(url).keywords == "",
+              "⌘Z restores the original file")
     }
 
     /// Clicks the Quick Move row in the SwiftUI sidebar, then checks the

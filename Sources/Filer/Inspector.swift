@@ -64,6 +64,9 @@ struct InspectorView: View {
                 }
             }
         }
+        if MediaFields.editable(e.item) {
+            MetadataEditor(entry: e).id(e.item.url)
+        }
         InfoTable(item: e.item, size: e.size).id("info")
     }
 
@@ -308,84 +311,109 @@ struct InfoTable: View {
     }
 }
 
-nonisolated enum Metadata {
-    @concurrent static func read(_ item: FileItem) async -> [Info] {
-        if item.isImage { return image(item.url) }
-        if item.isVideo { return await video(item.url) }
-        return []
-    }
+/// Description first, then the common fields. Save (⌘↩) and Revert
+/// (Esc) appear once something changes; both hand the keyboard back to
+/// the grid, so ⌘Z then undoes the save.
+struct MetadataEditor: View {
+    let entry: Entry
+    @State private var saved = MediaFields()
+    @State private var fields = MediaFields()
+    @State private var saving = false
 
-    private static func image(_ url: URL) -> [Info] {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil)
-                as? [CFString: Any] else { return [] }
-        let exif = p[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
-        var out: [Info] = []
-        func add(_ k: String, _ v: Any?) {
-            if let v { out.append(Info(key: k, value: "\(v)")) }
-        }
-        if let w = p[kCGImagePropertyPixelWidth],
-           let h = p[kCGImagePropertyPixelHeight]
-        {
-            add("Dimensions", "\(w) × \(h)")
-        }
-        let make = tiff[kCGImagePropertyTIFFMake] as? String
-        let model = tiff[kCGImagePropertyTIFFModel] as? String
-        add("Camera", [make, model].compactMap { $0 }.joined(separator: " ")
-            .nilIfEmpty)
-        add("Lens", exif[kCGImagePropertyExifLensModel])
-        if let f = exif[kCGImagePropertyExifFNumber] as? Double {
-            add("Aperture", String(format: "ƒ/%.1f", f))
-        }
-        if let t = exif[kCGImagePropertyExifExposureTime] as? Double, t > 0 {
-            add("Shutter", t < 1 ? "1/\(Int((1 / t).rounded())) s" : "\(t) s")
-        }
-        if let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [Int])?
-            .first
-        {
-            add("ISO", iso)
-        }
-        add("Taken", exif[kCGImagePropertyExifDateTimeOriginal])
-        add("Profile", p[kCGImagePropertyProfileName])
-        add("Location", p[kCGImagePropertyGPSDictionary] == nil ? nil : "Yes")
-        return out
-    }
-
-    private static func video(_ url: URL) async -> [Info] {
-        let asset = AVURLAsset(url: url)
-        var out: [Info] = []
-        if let d = try? await asset.load(.duration), d.seconds.isFinite {
-            out.append(Info(key: "Duration", value: Duration.seconds(d.seconds)
-                .formatted(.time(pattern: .hourMinuteSecond))))
-        }
-        if let track = try? await asset.loadTracks(withMediaType: .video)
-            .first,
-           let (size, fps, rate, formats) = try? await track.load(
-               .naturalSize, .nominalFrameRate, .estimatedDataRate,
-               .formatDescriptions)
-        {
-            out.append(Info(key: "Resolution",
-                            value: "\(Int(size.width)) × \(Int(size.height))"))
-            out.append(Info(key: "Frame rate",
-                            value: String(format: "%.3g fps", fps)))
-            if let f = formats.first {
-                let c = CMFormatDescriptionGetMediaSubType(f).bigEndian
-                let code = withUnsafeBytes(of: c) {
-                    String(decoding: $0, as: UTF8.self)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Description", text: $fields.description,
+                      axis: .vertical)
+                .lineLimit(2...8)
+            Grid(alignment: .leading, horizontalSpacing: 10,
+                 verticalSpacing: 4)
+            {
+                row("Title") { TextField("", text: $fields.title) }
+                row("Keywords") {
+                    TextField("comma separated", text: $fields.keywords)
                 }
-                out.append(Info(key: "Codec", value: code
-                    .trimmingCharacters(in: .whitespaces)))
+                row("Creator") { TextField("", text: $fields.creator) }
+                row("Copyright") { TextField("", text: $fields.copyright) }
+                row("Taken") { taken }
+                if saved.hasLocation { row("Location") { location } }
             }
-            out.append(Info(key: "Bitrate", value: String(
-                format: "%.1f Mb/s", rate / 1_000_000)))
+            if fields != saved {
+                HStack {
+                    Spacer()
+                    Button("Revert", action: revert).focusable(false)
+                    Button("Save", action: save).focusable(false)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(saving)
+                }
+            }
         }
-        let audio = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
-        out.append(Info(key: "Audio", value: audio.isEmpty ? "None" : "Yes"))
-        return out
+        .textFieldStyle(.roundedBorder)
+        .font(.callout)
+        .onExitCommand(perform: revert)
+        .task(id: entry.item) {
+            saved = await MediaFields.read(entry)
+            fields = saved
+        }
     }
-}
 
-private extension String {
-    nonisolated var nilIfEmpty: String? { isEmpty ? nil : self }
+    private func row(_ label: String, @ViewBuilder _ field: () -> some View)
+        -> some View
+    {
+        GridRow {
+            Text(label).foregroundStyle(.secondary)
+                .gridColumnAlignment(.trailing)
+            field()
+        }
+    }
+
+    @ViewBuilder private var taken: some View {
+        if let date = fields.date {
+            DatePicker("", selection: Binding { date } set: {
+                fields.date = $0
+            }, displayedComponents: [.date, .hourAndMinute])
+                .labelsHidden()
+        } else {
+            Button("Add") { fields.date = entry.item.modified }
+                .focusable(false)
+        }
+    }
+
+    @ViewBuilder private var location: some View {
+        if fields.hasLocation {
+            HStack {
+                Text("Yes")
+                // A RAW is never modified, so its GPS stays.
+                if !MediaFields.isRaw(entry.item.url) {
+                    Button("Remove") { fields.hasLocation = false }
+                        .focusable(false)
+                }
+            }
+        } else {
+            Text("Removed on save").foregroundStyle(.secondary)
+        }
+    }
+
+    private func revert() {
+        fields = saved
+        focusGrid()
+    }
+
+    private func save() {
+        saving = true
+        focusGrid()
+        Task {
+            do {
+                try await MediaFields.save(fields, was: saved, to: entry)
+                saved = fields
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+            saving = false
+        }
+    }
+
+    private func focusGrid() {
+        (NSApp.keyWindow?.windowController as? BrowserWindowController)?
+            .content.focusBrowser()
+    }
 }
