@@ -388,6 +388,8 @@ final class TileItem: NSCollectionViewItem {
 /// carrying `Blur.id`; SwiftUI ones read the "blurImages" default.
 enum Blur {
     static let key = "blurImages"
+    /// Settings: start every launch with blur on.
+    static let onLaunchKey = "blurOnLaunch"
     static let id = NSUserInterfaceItemIdentifier("blurrable")
     static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
     private static var applied = false

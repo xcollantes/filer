@@ -206,6 +206,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         UserDefaults.standard.register(defaults: [DragOut.key: true])
+        if UserDefaults.standard.bool(forKey: Blur.onLaunchKey) {
+            UserDefaults.standard.set(true, forKey: Blur.key)
+        }
         DragOut.cleanUp()
         NSApp.mainMenu = Self.buildMenu()
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) {
@@ -349,6 +352,7 @@ struct SettingsView: View {
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
     @AppStorage(Blur.key) private var blur = false
+    @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
     @AppStorage(DragOut.key) private var strip = true
     /// Set by the power menu to open a given tab.
     @AppStorage("settingsTab") private var tab = "General"
@@ -361,6 +365,8 @@ struct SettingsView: View {
                     choose("Video editor (⌘E)", $videoEditor, app: true)
                     choose("New windows open", $newWindowFolder, app: false)
                     Toggle("Blur all images and videos", isOn: $blur)
+                    Toggle("Turn blur on when Filer opens",
+                           isOn: $blurOnLaunch)
                     Toggle("Strip metadata from photos dragged out",
                            isOn: $strip)
                 }
