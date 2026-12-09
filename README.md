@@ -5,32 +5,139 @@ cut/copy/paste, dense square thumbnails, a large side preview, Quick Move
 keys for culling, and RAW+JPEG / Live Photo / sidecar files kept together
 as one set. AppKit window shell with SwiftUI panels, Apple frameworks only.
 
-## How it differs from Finder
+![Filer showing a folder of photos as square tiles, with the side panel
+open](docs/screenshots/hero.png)
 
-- **Cut and paste.** Finder has no ⌘X for files. In Filer ⌘X then ⌘V
-  moves them, across tabs and windows.
-- **Previews on the side.** Finder's Gallery view puts the preview in the
-  center. Filer shows it in a side panel and the grid stays in view.
-- **Bigger thumbnails, less padding.** Square tiles fill each row edge to
-  edge, 80–600 pt, instead of small icons with wide gaps.
+## Highlights
+
 - **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
   and every action moves, copies or trashes the whole set.
 - **Quick Move.** 1–9 move the selection to a numbered folder and select
   the next item, for culling without dragging.
-- **Video keys.** J/K/L shuttle and `,` / `.` frame step play a clip in the
-  side panel without leaving the grid.
-- **App-wide undo.** ⌘Z undoes any file operation from any window.
-- **Conflicts first.** Name clashes are settled before anything moves, not
-  halfway through a copy.
-- **Paste images.** Pasting copied image data saves it as a file.
-- **Safe shortcuts.** File keys only act on the grid or list, so ⌘⌫ in a
-  rename or search field just edits text.
+- **Cut and paste.** ⌘X then ⌘V moves files, across tabs and windows.
+- **Big square tiles.** 80–600 pt, edge to edge, with no wide gaps. Folder
+  tiles show up to four of the photos inside.
+- **Side panel.** A large preview beside the grid: it plays video with
+  J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box.
+- **Safe by default.** Name clashes are settled before anything moves,
+  Replace sends the old item to the Trash, and ⌘Z undoes any file
+  operation from any window. File keys only act on the grid or list, so
+  ⌘⌫ in a rename or search field just edits text.
+
+## Filer vs Finder
+
+| What you can do                                   | Filer | Finder                  |
+| ------------------------------------------------- | :---: | ----------------------- |
+| Cut with ⌘X, then paste with ⌘V to move files     |  ✅   | ❌ ⌘C, then ⌥⌘V         |
+| See RAW+JPEG, Live Photo and sidecars as one item |  ✅   | ❌ one icon per file    |
+| Move the selection to a folder with one key (1–9) |  ✅   | ❌                      |
+| Square thumbnails up to 600 pt, edge to edge      |  ✅   | ❌ icons up to 512 pt   |
+| See the photos inside a folder on its tile        |  ✅   | ❌                      |
+| Shuttle video with J/K/L, step frames with , / .  |  ✅   | ❌                      |
+| Edit caption, title, keywords, creator, date      |  ✅   | ❌ read-only            |
+| Remove a photo's location                         |  ✅   | ❌                      |
+| Strip GPS and camera data from photos dragged out |  ✅   | ❌                      |
+| Settle name clashes before anything moves         |  ✅   | ❌ asks during a copy   |
+| Keep a replaced item in the Trash                 |  ✅   | ❌                      |
+| Paste copied image data as a file                 |  ✅   | ❌                      |
+| Search commands, settings and files in one box    |  ✅   | ❌ Help menu, Spotlight |
+| Rebind every shortcut, grid keys included         |  ✅   | ❌ menu items only      |
+| Blur every thumbnail and preview (⇧⌘B)            |  ✅   | ❌                      |
+
+## A closer look
+
+### Power Menu
+
+<img src="docs/screenshots/power-menu.png" width="640"
+  alt="Power Menu: a search box above menu commands with their shortcuts">
+
+⌘K opens one box for every menu command (with its shortcut), every
+setting, and files and folders from Spotlight.
+
+### Quick Move and folder tiles
+
+![Sidebar with Quick Move folders numbered 1 to 3, beside folder tiles that
+show the photos inside](docs/screenshots/quick-move.png)
+
+Press 1, 2 or 3 to move the selection into Keepers, Maybe or Rejects; the
+next item is selected, so culling is one key per photo. ⌥⇧1–9 copy
+instead. Folder tiles show up to four of the photos inside.
+
+### Strip EXIF and metadata on drag
+
+Drag a photo out of Filer (into a browser upload, Mail, Finder) and what
+lands there is a copy with everything revealing removed:
+
+- **Location:** GPS coordinates, altitude, direction and speed.
+- **Camera and lens:** make, model, serial numbers, lens and exposure
+  settings, and the maker notes where cameras hide extra data.
+- **Dates:** when the photo was taken, digitized and edited.
+- **Words:** captions and descriptions, title, keywords, creator,
+  copyright, and editing software.
+- **XMP and IPTC:** Lightroom and Photoshop edit history, ratings, face
+  regions and every other embedded field.
+- **Hidden images:** the embedded preview, extra frames, depth and
+  portrait mattes, and HDR gain maps.
+- **Companions:** a RAW+JPEG set or Live Photo sends only the photo,
+  not its sidecars or movie.
+
+Only the pixels, orientation (so it isn't sideways) and colour profile
+stay. Works for JPEG, HEIC, PNG and TIFF; RAW and video files are dragged
+as they are. If a photo can't be cleaned, it's left out of the drag
+rather than sent with its metadata.
+
+On by default; turn it off in Settings or View › Strip Metadata When
+Dragging.
+
+### Metadata and video in the side panel
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/metadata.png" width="300"
+      alt="Side panel editing a photo's caption, title, keywords, creator,
+      copyright, date taken and location"></td>
+    <td><img src="docs/screenshots/video.png" width="300"
+      alt="Side panel playing a video, with duration, resolution, frame
+      rate and codec below"></td>
+  </tr>
+  <tr>
+    <td>Edits save as you type, into XMP, EXIF and IPTC. RAW files get an
+      XMP sidecar and are never touched. Remove strips the location.</td>
+    <td>J/K/L shuttle from −4× to 4×, <code>,</code> / <code>.</code> step
+      a frame, and the grid keeps the keyboard.</td>
+  </tr>
+</table>
+
+### Rebind anything
+
+<img src="docs/screenshots/shortcuts.png" width="420"
+  alt="Settings, Shortcuts tab: every command with its shortcut">
+
+Settings › Shortcuts lists every command, grid keys included. Click one and
+press new keys.
+
+### Blur for screen sharing
+
+![The grid with every thumbnail blurred](docs/screenshots/blur.png)
+
+View › Blur Images (⇧⌘B) blurs every thumbnail and preview, and Settings
+can turn it on whenever Filer opens.
 
 Status: milestone M1 ("daily driver"). Media edits and crop (M2) and the
 remaining Finder parity (M3) are not built yet. The
 full design lives in `docs/superpowers/specs/2026-12-07-filer-design.md`.
+
+### File sets
+
+![Tiles with RAW+JPG, LIVE and +XMP badges; the side panel lists both files
+of the selected set](docs/screenshots/file-sets.png)
+
+`Royale with Cheese.JPG` and `Royale with Cheese.CR3` are one tile with a
+`RAW+JPG` badge, and the side panel lists both. `Mia Wallace` adds an XMP
+sidecar (`RAW+JPG +XMP`) and `Five Dollar Shake` is a Live Photo (`LIVE`).
+Moving, copying, renaming or trashing the tile takes every file with it.
 
 ## Requirements
 
@@ -88,34 +195,34 @@ signature, so macOS asks for folder access once more.
 
 Finder's standard shortcuts are kept. New or changed:
 
-| Keys                   | Action                                           |
-|------------------------|--------------------------------------------------|
-| ⌘X / ⌘V                | Cut, then paste moves (Finder can't see our cut) |
-| ⌥⌘V                    | Move item here                                   |
-| ⌥⌘C                    | Copy path                                        |
-| 1 … 9                  | Move to Quick Move slot, select next item        |
-| ⌥⇧1 … ⌥⇧9              | Copy to Quick Move slot                          |
-| ⌘Z / ⇧⌘Z               | Undo / redo any file operation (app-wide)        |
-| Space / ⌘Y             | Quick Look (arrows step through)                 |
-| Return                 | Rename inline (base name selected)               |
-| ⌘O / ⌘↓ / double-click | Open                                             |
-| ⌘E                     | Open in your image or video editor (Settings)    |
-| ⇧⌘E                    | Eject the current volume                         |
-| ⌘D / ⇧⌘N               | Duplicate / new folder                           |
-| ⌘⌫ / ⌥⌘⌫               | Move to Trash / delete immediately (confirmed)   |
-| ⌃⌘1 / ⌃⌘2              | Grid / list                                      |
-| ⌘+ / ⌘− / pinch        | Tile size (80–600 pt)                            |
-| ⇧⌘P / ⌘I               | Side preview / jump to its info                  |
-| Esc                    | Leave a metadata field (edits save as you type)  |
-| ⇧⌘.                    | Show hidden files                                |
-| ⌘[ / ⌘] / ⌘↑           | Back / forward / enclosing folder                |
-| ⇧⌘G                    | Go to Folder (Tab completes the path)            |
-| ⌘K                     | Power Menu: commands, settings, files, folders   |
-| ⌃⌘T                    | Add folder to the sidebar                        |
-| ⌘T / ⌘N                | New tab / new window                             |
-| ⌘-click / ⌘-double-click | Sidebar / folder: open in a new tab            |
-| ⌘1–⌘8 / ⌘9             | Show that tab / the last tab                     |
-| ⌘F                     | Filter the current folder                        |
+| Keys                     | Action                                           |
+| ------------------------ | ------------------------------------------------ |
+| ⌘X / ⌘V                  | Cut, then paste moves (Finder can't see our cut) |
+| ⌥⌘V                      | Move item here                                   |
+| ⌥⌘C                      | Copy path                                        |
+| 1 … 9                    | Move to Quick Move slot, select next item        |
+| ⌥⇧1 … ⌥⇧9                | Copy to Quick Move slot                          |
+| ⌘Z / ⇧⌘Z                 | Undo / redo any file operation (app-wide)        |
+| Space / ⌘Y               | Quick Look (arrows step through)                 |
+| Return                   | Rename inline (base name selected)               |
+| ⌘O / ⌘↓ / double-click   | Open                                             |
+| ⌘E                       | Open in your image or video editor (Settings)    |
+| ⇧⌘E                      | Eject the current volume                         |
+| ⌘D / ⇧⌘N                 | Duplicate / new folder                           |
+| ⌘⌫ / ⌥⌘⌫                 | Move to Trash / delete immediately (confirmed)   |
+| ⌃⌘1 / ⌃⌘2                | Grid / list                                      |
+| ⌘+ / ⌘− / pinch          | Tile size (80–600 pt)                            |
+| ⇧⌘P / ⌘I                 | Side preview / jump to its info                  |
+| Esc                      | Leave a metadata field (edits save as you type)  |
+| ⇧⌘.                      | Show hidden files                                |
+| ⌘[ / ⌘] / ⌘↑             | Back / forward / enclosing folder                |
+| ⇧⌘G                      | Go to Folder (Tab completes the path)            |
+| ⌘K / click title icon    | Power Menu: commands, settings, files, folders   |
+| ⌃⌘T                      | Add folder to the sidebar                        |
+| ⌘T / ⌘N                  | New tab / new window                             |
+| ⌘-click / ⌘-double-click | Sidebar / folder: open in a new tab              |
+| ⌘1–⌘8 / ⌘9               | Show that tab / the last tab                     |
+| ⌘F                       | Filter the current folder                        |
 
 With one video selected in the grid: J / K / L shuttle (−4× … 4×), `,` /
 `.` step a frame, Tab moves focus to the player (Space, ←/→), Esc returns to
