@@ -188,11 +188,11 @@ enum SelfTest {
         shortcut(9, .maskCommand)
         shortcut(7, .maskCommand)
         shortcut(51, .maskCommand)
-        shortcut(18, .maskAlternate)
+        shortcut(18, [])
         shortcut(18, [.maskAlternate, .maskShift])
         try await wait(1)
         check(listing(dir) == before && listing(slot).isEmpty,
-              "⌘A ⌘C ⌘V ⌘X ⌘⌫ ⌥1 ⌥⇧1 in rename touch no files")
+              "⌘A ⌘C ⌘V ⌘X ⌘⌫ 1 ⌥⇧1 in rename touch no files")
         check(window.firstResponder === editor, "rename field keeps focus")
         key(53, "\u{1B}")
         try await wait()
@@ -200,10 +200,10 @@ enum SelfTest {
         check(listing(dir) == before, "cancelled rename changes nothing")
 
         select(c, "a.jpg")
-        shortcut(18, .maskAlternate)
+        key(18, "1")  // through NSApp.sendEvent, like a real key press
         try await wait(1)
         check(listing(slot) == ["a.jpg"],
-              "⌥1 moves to Quick Move 1 \(listing(slot))")
+              "1 moves to Quick Move 1 \(listing(slot))")
         check(c.model.selectedEntries.first?.item.name == "b.jpg",
               "next item selected after the move")
         shortcut(6, .maskCommand)
@@ -352,7 +352,7 @@ enum SelfTest {
               "⌘Z restores the original file")
     }
 
-    /// Return and ⌥1 in list view.
+    /// Return and 1 in list view.
     private static func listKeys(_ c: BrowserWindowController,
                                  slot: URL) async throws
     {
@@ -371,9 +371,9 @@ enum SelfTest {
         key(53, "\u{1B}")
         try await wait()
         check(window.firstResponder === table, "list: Esc ends rename")
-        shortcut(18, .maskAlternate)
+        shortcut(18, [])
         try await wait(1)
-        check(listing(slot) == ["b.jpg"], "list: ⌥1 moves \(listing(slot))")
+        check(listing(slot) == ["b.jpg"], "list: 1 moves \(listing(slot))")
         shortcut(6, .maskCommand)
         try await wait(1)
         c.showGrid(nil)

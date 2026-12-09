@@ -15,7 +15,7 @@ as one set. AppKit window shell with SwiftUI panels, Apple frameworks only.
   edge, 80–600 pt, instead of small icons with wide gaps.
 - **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
   and every action moves, copies or trashes the whole set.
-- **Quick Move.** ⌥1–⌥9 move the selection to a numbered folder and select
+- **Quick Move.** 1–9 move the selection to a numbered folder and select
   the next item, for culling without dragging.
 - **Video keys.** J/K/L shuttle and `,` / `.` frame step play a clip in the
   side panel without leaving the grid.
@@ -93,7 +93,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘X / ⌘V                | Cut, then paste moves (Finder can't see our cut) |
 | ⌥⌘V                    | Move item here                                   |
 | ⌥⌘C                    | Copy path                                        |
-| ⌥1 … ⌥9                | Move to Quick Move slot, select next item        |
+| 1 … 9                  | Move to Quick Move slot, select next item        |
 | ⌥⇧1 … ⌥⇧9              | Copy to Quick Move slot                          |
 | ⌘Z / ⇧⌘Z               | Undo / redo any file operation (app-wide)        |
 | Space / ⌘Y             | Quick Look (arrows step through)                 |
@@ -121,7 +121,7 @@ With one video selected in the grid: J / K / L shuttle (−4× … 4×), `,` /
 the grid.
 
 File commands only act while the grid or list has the keyboard, so ⌘C,
-⌘V, ⌘⌫ and ⌥1 inside the rename or search field just edit text.
+⌘V, ⌘⌫ and 1 inside the rename or search field just edit text.
 
 Every shortcut above is a default. Filer › Settings › Shortcuts lists every
 command, menu items and grid keys alike (Space, Return, J/K/L…): click one

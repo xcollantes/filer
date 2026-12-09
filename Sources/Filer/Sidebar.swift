@@ -113,7 +113,7 @@ import SwiftUI
     }
 }
 
-/// SwiftUI sidebar: Favorites, Quick Move ⌥1–⌥9, Locations.
+/// SwiftUI sidebar: Favorites, Quick Move 1–9, Locations.
 struct SidebarView: View {
     let model: BrowserModel
     let open: (URL) -> Void
@@ -136,7 +136,7 @@ struct SidebarView: View {
                 ForEach(Array(places.quickMove.enumerated()), id: \.element)
                 { i, url in
                     row(url, icon: "\(i + 1).circle", label: name(url),
-                        hint: "⌥\(i + 1)")
+                        hint: moveKey(i + 1))
                 }
                 .onMove(perform: places.moveQuickMove)
                 .onInsert(of: [.fileURL]) { _, providers in
@@ -199,6 +199,12 @@ struct SidebarView: View {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
         }
+    }
+
+    /// The slot's current Move shortcut, as rebound in Settings.
+    private func moveKey(_ n: Int) -> String? {
+        Command.all.first { $0.id == "Quick Move/Move to Quick Move \(n)" }
+            .flatMap { Shortcuts.shared.shortcut(for: $0)?.display }
     }
 
     private func name(_ url: URL) -> String {

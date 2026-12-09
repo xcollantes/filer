@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           "selectTab:", "\($0)", tag: $0)
     } + (1...9).map {
         m("Quick Move", "Move to Quick Move \($0)", "quickMove:", "\($0)",
-          .option, tag: $0)
+          [], tag: $0)
     } + [m("Quick Move", "-")] + (1...9).map {
         m("Quick Move", "Copy to Quick Move \($0)", "quickCopy:", "\($0)",
           [.option, .shift], tag: $0)
