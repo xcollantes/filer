@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Filer
@@ -143,4 +144,38 @@ nonisolated func tempDir() throws -> URL {
     try FileManager.default.createDirectory(
         at: url, withIntermediateDirectories: true)
     return url.resolvingSymlinksInPath()
+}
+
+@Test @MainActor func folderTilesShowUpToFourPhotosInsideAFolder() throws {
+    func solid(_ r: Double, _ g: Double, _ b: Double) -> CGImage {
+        let c = CGContext(data: nil, width: 40, height: 30,
+                          bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast
+                              .rawValue)!
+        c.setFillColor(CGColor(srgbRed: r, green: g, blue: b, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+        return c.makeImage()!
+    }
+    let photos = [solid(1, 0, 0), solid(0, 1, 0), solid(0, 0, 1),
+                  solid(1, 1, 0), solid(0, 0, 0)]
+    let img = try #require(Thumbnails.folderMosaic(photos, px: 256))
+    #expect(img.width == 256 && img.height == 256)
+    #expect(Thumbnails.folderMosaic([], px: 256) == nil)
+    // 2×2: red top-left, green top-right, blue bottom-left, yellow
+    // bottom-right; the fifth photo is left out.
+    let rep = NSBitmapImageRep(cgImage: img)
+    func at(_ x: Int, _ y: Int) -> [Int] {
+        let c = rep.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+        // Rounded to on/off: colour matching shifts channels a little.
+        return [c.redComponent, c.greenComponent, c.blueComponent]
+            .map { $0 > 0.5 ? 255 : 0 }
+    }
+    #expect(at(85, 115) == [255, 0, 0])
+    #expect(at(170, 115) == [0, 255, 0])
+    #expect(at(85, 175) == [0, 0, 255])
+    #expect(at(170, 175) == [255, 255, 0])
+    try rep.representation(using: .png, properties: [:])!.write(
+        to: FileManager.default.temporaryDirectory
+            .appendingPathComponent("filer-mosaic.png"))
 }

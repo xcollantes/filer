@@ -62,7 +62,7 @@ final class Thumbnails {
     // ponytail: in-memory only, capped by bytes; add a disk cache if a
     // cold 5,000-photo folder proves Quick Look's own cache too slow.
     private let cache = NSCache<NSString, CGImage>()
-    private var covers: [URL: URL?] = [:]
+    private var covers: [URL: [URL]] = [:]
     private var durations: [URL: String] = [:]
 
     init() { cache.totalCostLimit = 256 << 20 }
@@ -116,26 +116,96 @@ final class Thumbnails {
         if let req { QLThumbnailGenerator.shared.cancel(req) }
     }
 
-    /// A folder's first image or video, used as its tile's cover.
-    // ponytail: covers are cached for the session; key them by folder
-    // mtime if stale covers after adding photos ever matter.
-    func cover(of folder: URL) async -> URL? {
+    /// Up to four of a folder's images and videos (by name), drawn
+    /// inside a folder shape on its tile.
+    // ponytail: cached for the session; key by folder mtime if stale
+    // covers after adding photos ever matter.
+    func covers(of folder: URL) async -> [URL] {
         if let hit = covers[folder] { return hit }
         // Peeking inside these would raise a privacy prompt per folder.
         let home = FileManager.default.homeDirectoryForCurrentUser
         let guarded = ["Desktop", "Documents", "Downloads", "Library"]
             .map { home.appendingPathComponent($0).path }
-        if guarded.contains(folder.path) { return nil }
-        let found = await Self.findCover(folder)
+        if guarded.contains(folder.path) { return [] }
+        let found = await Self.findCovers(folder)
         covers[folder] = found
         return found
     }
 
-    @concurrent private static func findCover(_ folder: URL) async -> URL? {
+    @concurrent private static func findCovers(_ folder: URL) async -> [URL] {
         let items = (try? await Listing.list(folder, hidden: false)) ?? []
-        return items.filter { $0.isImage || $0.isVideo }
-            .min { $0.name.localizedStandardCompare($1.name)
-                == .orderedAscending }?.url
+        return Array(items.filter { $0.isImage || $0.isVideo }
+            .sorted { $0.name.localizedStandardCompare($1.name)
+                == .orderedAscending }
+            .prefix(4).map(\.url))
+    }
+
+    /// The folder tile: its covers' thumbnails inside a folder icon.
+    func mosaic(of folder: URL, covers: [URL], px: Int) async -> CGImage? {
+        let k = "mosaic|\(folder.path)|\(px)" as NSString
+        if let hit = cache.object(forKey: k) { return hit }
+        var photos: [CGImage] = []
+        for url in covers {
+            let req = QLThumbnailGenerator.Request(
+                fileAt: url, size: CGSize(width: px / 2, height: px / 2),
+                scale: 1, representationTypes: .thumbnail)
+            if let img = try? await QLThumbnailGenerator.shared
+                .generateBestRepresentation(for: req).cgImage
+            {
+                photos.append(img)
+            }
+        }
+        guard let img = Self.folderMosaic(photos, px: px) else { return nil }
+        cache.setObject(img, forKey: k, cost: img.bytesPerRow * img.height)
+        return img
+    }
+
+    /// A folder icon with up to four photos laid out on its front:
+    /// one fills it, two sit side by side, three or four make a 2×2 grid.
+    static func folderMosaic(_ photos: [CGImage], px: Int) -> CGImage? {
+        let n = Double(px)
+        guard !photos.isEmpty, let ctx = CGContext(
+            data: nil, width: px, height: px, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let full = CGRect(x: 0, y: 0, width: n, height: n)
+        var r = full
+        if let folder = NSWorkspace.shared.icon(for: .folder)
+            .cgImage(forProposedRect: &r, context: nil, hints: nil)
+        {
+            ctx.draw(folder, in: full)
+        }
+        // The front panel of the macOS folder icon, in its square canvas.
+        let front = CGRect(x: n * 0.14, y: n * 0.2, width: n * 0.72,
+                           height: n * 0.45)
+        let shown = Array(photos.prefix(4))
+        let cols = shown.count == 1 ? 1 : 2
+        let rows = shown.count <= 2 ? 1 : 2
+        let gap = n * 0.02
+        let w = (front.width - gap * Double(cols - 1)) / Double(cols)
+        let h = (front.height - gap * Double(rows - 1)) / Double(rows)
+        for (i, photo) in shown.enumerated() {
+            let col = i % cols, row = rows - 1 - i / cols
+            let cell = CGRect(x: front.minX + Double(col) * (w + gap),
+                              y: front.minY + Double(row) * (h + gap),
+                              width: w, height: h)
+            ctx.saveGState()
+            ctx.addPath(CGPath(roundedRect: cell, cornerWidth: n * 0.025,
+                               cornerHeight: n * 0.025, transform: nil))
+            ctx.clip()
+            // Aspect fill.
+            let s = max(cell.width / Double(photo.width),
+                        cell.height / Double(photo.height))
+            let size = CGSize(width: Double(photo.width) * s,
+                              height: Double(photo.height) * s)
+            ctx.interpolationQuality = .high
+            ctx.draw(photo, in: CGRect(
+                x: cell.midX - size.width / 2, y: cell.midY - size.height / 2,
+                width: size.width, height: size.height))
+            ctx.restoreGState()
+        }
+        return ctx.makeImage()
     }
 
     func duration(of url: URL) async -> String? {
@@ -250,10 +320,16 @@ final class TileItem: NSCollectionViewItem {
         let thumbs = Thumbnails.shared
         if entry.item.isFolder {
             Task {
-                let cover = await thumbs.cover(of: entry.item.url)
+                let urls = await thumbs.covers(of: entry.item.url)
                 guard shown == entry.id else { return }
-                let item = cover.map(Listing.item) ?? entry.item
-                fetch(item, want: want, id: entry.id)
+                guard !urls.isEmpty, let img = await thumbs.mosaic(
+                    of: entry.item.url, covers: urls, px: want)
+                else { return fetch(entry.item, want: want, id: entry.id) }
+                guard shown == entry.id else { return }
+                // Photos inside: blurred like the photos themselves.
+                Blur.apply(thumb, media: true)
+                thumb.layer?.contents = img
+                bucket = want
             }
         } else {
             fetch(entry.item, want: want, id: entry.id)
