@@ -66,3 +66,18 @@ import AppKit
     #expect(!menu.performKeyEquivalent(with: enter))
     #expect(menu.performKeyEquivalent(with: Shortcut.enterAsReturn(enter)))
 }
+
+@Test @MainActor func powerMenuListsCommandsWithTheirShortcuts() throws {
+    // Toggles answer to the app delegate; without one they are disabled.
+    let delegate = AppDelegate()
+    NSApplication.shared.delegate = delegate
+    defer { NSApplication.shared.delegate = nil }
+    let items = PowerMenu.commands(in: AppDelegate.buildMenu())
+    let blur = try #require(PowerMenu.filter(items, "view blur").first)
+    #expect(blur.title == "Blur Images")
+    #expect(blur.shortcut == Shortcuts.shared.shortcut(
+        for: Command.all.first { $0.id == "View/Blur Images" }!)?.display
+        ?? "")
+    #expect(!items.contains { $0.title == "Power Menu…" })
+    #expect(PowerMenu.filter(items, "zzqx").isEmpty)
+}

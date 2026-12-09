@@ -127,6 +127,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         navigate(Self.places[sender.tag])
     }
 
+    @objc func showPowerMenu(_ sender: Any?) { PowerMenu.show(over: self) }
+
     @objc func goToFolder(_ sender: Any?) {
         guard let window else { return }
         let alert = NSAlert()

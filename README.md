@@ -25,9 +25,11 @@ as one set. AppKit window shell with SwiftUI panels, Apple frameworks only.
 - **Paste images.** Pasting copied image data saves it as a file.
 - **Safe shortcuts.** File keys only act on the grid or list, so ⌘⌫ in a
   rename or search field just edits text.
+- **Power Menu.** ⌘K searches every menu command (with its shortcut),
+  settings, and files and folders (Spotlight) from one box.
 
-Status: milestone M1 ("daily driver"). Media edits, crop and the command
-palette (M2) and the remaining Finder parity (M3) are not built yet. The
+Status: milestone M1 ("daily driver"). Media edits and crop (M2) and the
+remaining Finder parity (M3) are not built yet. The
 full design lives in `docs/superpowers/specs/2026-12-07-filer-design.md`.
 
 ## Requirements
@@ -108,6 +110,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⇧⌘.                    | Show hidden files                                |
 | ⌘[ / ⌘] / ⌘↑           | Back / forward / enclosing folder                |
 | ⇧⌘G                    | Go to Folder (Tab completes the path)            |
+| ⌘K                     | Power Menu: commands, settings, files, folders   |
 | ⌃⌘T                    | Add folder to the sidebar                        |
 | ⌘T / ⌘N                | New tab / new window                             |
 | ⌘1–⌘8 / ⌘9             | Show that tab / the last tab                     |
@@ -179,6 +182,7 @@ Sources/Filer/
   Metadata.swift        info rows, photo + sidecar metadata read/write
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
+  PowerMenu.swift       ⌘K search over commands, settings and files
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
 ```

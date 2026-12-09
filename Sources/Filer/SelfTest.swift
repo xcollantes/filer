@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import Quartz
+import SwiftUI
 
 /// Debug-only seam check: drives a real window with synthetic key and
 /// mouse events (no Accessibility permission needed) and prints
@@ -152,6 +153,10 @@ enum SelfTest {
         print("active:", NSApp.isActive, "key:", window.isKeyWindow,
               "window→next:", window.nextResponder as Any)
         let grid = c.content.grid.grid
+        // Bare-key shortcuts (Quick Move 1–9) and the power menu go
+        // through the real menu bar, validated against the key window,
+        // which an inactive app lacks: target it like simMenu.
+        retarget(NSApp.mainMenu!)
         check(window.firstResponder === grid, "grid is first responder")
         let names = c.model.entries.map(\.item.name)
         check(names.contains("IMG_1.JPG") && !names.contains("IMG_1.CR3"),
@@ -250,12 +255,49 @@ enum SelfTest {
         window.makeKeyAndOrderFront(nil)
         try await wait()
 
+        try await powerMenu(c)
         try await listKeys(c, slot: slot)
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
         try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),
                               slot: slot)
         try await sidebarClick(c, slot: slot)
         print("Window frame:", window.frame)
+    }
+
+    /// ⌘K opens the power menu; typing finds a command with its
+    /// shortcut, ↩ runs it in the browser window, Esc closes.
+    private static func powerMenu(_ c: BrowserWindowController) async throws {
+        func open() -> (NSWindow, PowerMenu)? {
+            typealias Host = NSHostingController<PowerMenuView>
+            let w = NSApp.windows.first {
+                $0.isVisible && $0.contentViewController is Host
+            }
+            let host = w?.contentViewController as? Host
+            return host.map { (w!, $0.rootView.menu) }
+        }
+        shortcut(40, .maskCommand)
+        try await wait()
+        guard let (panel, menu) = open() else {
+            return check(false, "⌘K opens the power menu")
+        }
+        check(true, "⌘K opens the power menu")
+        menu.text = "as list"
+        let hit = menu.results.first
+        check(hit?.title == "as List" && hit?.shortcut.isEmpty == false,
+              "power menu finds as List with its shortcut "
+                + (hit?.shortcut ?? ""))
+        menu.run()
+        try await wait()
+        check(!panel.isVisible && c.model.viewMode == .list,
+              "↩ runs the command and closes the menu")
+        c.model.viewMode = .grid
+        shortcut(40, .maskCommand)
+        try await wait()
+        open()?.0.cancelOperation(nil)
+        try await wait()
+        check(open() == nil, "Esc closes the power menu")
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
     }
 
     private static func photo(_ url: URL) throws {

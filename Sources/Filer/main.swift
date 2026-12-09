@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Go", "Utilities", "goPlace:", "u", [.command, .shift], tag: 7),
         m("Go", "-"),
         m("Go", "Go to Folder…", "goToFolder:", "g", [.command, .shift]),
+        m("Go", "Power Menu…", "showPowerMenu:", "k"),
 
         m("Window", "Minimize", "performMiniaturize:", "m"),
         m("Window", "Zoom", "performZoom:"),
@@ -349,10 +350,12 @@ struct SettingsView: View {
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
     @AppStorage(Blur.key) private var blur = false
     @AppStorage(DragOut.key) private var strip = true
+    /// Set by the power menu to open a given tab.
+    @AppStorage("settingsTab") private var tab = "General"
 
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") {
+        TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: "General") {
                 Form {
                     choose("Image editor (⌘E)", $imageEditor, app: true)
                     choose("Video editor (⌘E)", $videoEditor, app: true)
@@ -364,7 +367,9 @@ struct SettingsView: View {
                 .formStyle(.grouped)
                 .frame(width: 520)
             }
-            Tab("Shortcuts", systemImage: "keyboard") { ShortcutsView() }
+            Tab("Shortcuts", systemImage: "keyboard", value: "Shortcuts") {
+                ShortcutsView()
+            }
         }
     }
 
