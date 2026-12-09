@@ -262,6 +262,9 @@ enum SortKey: Int { case name, date, size, kind }
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
+    /// Set on navigation; the first listing then selects something so
+    /// arrow keys have a starting point.
+    @ObservationIgnored private var freshFolder = false
 
     init(folder: URL) {
         self.folder = folder
@@ -287,6 +290,7 @@ enum SortKey: Int { case name, date, size, kind }
         items = []
         entries = []
         selection = []
+        freshFolder = true
         version += 1
         watcher = FolderWatcher(url) { [weak self] in
             Task { @MainActor in self?.reload() }
@@ -370,6 +374,12 @@ enum SortKey: Int { case name, date, size, kind }
         })
         if let index, sel.isEmpty, !entries.isEmpty {
             sel = [min(index, entries.count - 1)]
+        }
+        if freshFolder, !items.isEmpty {
+            freshFolder = false
+            if sel.isEmpty, !entries.isEmpty {
+                sel = [entries.firstIndex { $0.item.isImage } ?? 0]
+            }
         }
         selection = sel
         version += 1
