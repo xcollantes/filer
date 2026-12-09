@@ -28,6 +28,7 @@ struct PowerItem: Identifiable {
 
     static let settings = [
         ("Image Editor", "General"), ("Video Editor", "General"),
+        ("Terminal", "General"),
         ("Folder New Windows Open", "General"),
         ("Blur Images and Videos", "General"),
         ("Strip Metadata When Dragging", "General"),

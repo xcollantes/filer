@@ -206,6 +206,7 @@ struct SidebarView: View {
             Button("Reveal in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
+            Button("Open in Terminal") { Terminal.open([url]) }
         }
     }
 

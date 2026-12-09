@@ -172,7 +172,7 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         let sel = model.selectedEntries
         switch item.action {
         case #selector(newFolder(_:)), #selector(addToSidebar(_:)),
-             #selector(addToQuickMove(_:)):
+             #selector(addToQuickMove(_:)), #selector(openInTerminal(_:)):
             return true
         case #selector(paste(_:)):
             return Clip.hasFiles() || Clip.hasImage()
@@ -235,6 +235,11 @@ final class ContentController: NSViewController, NSMenuItemValidation {
                 files, withApplicationAt: URL(fileURLWithPath: path),
                 configuration: NSWorkspace.OpenConfiguration())
         }
+    }
+
+    @objc func openInTerminal(_ sender: Any?) {
+        Terminal.open(Terminal.folders(for: model.selectedEntries.map(\.item),
+                                       in: model.folder))
     }
 
     @objc func revealInFinder(_ sender: Any?) {
@@ -397,6 +402,7 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         let items: [(String, Selector?)] = [
             ("Open", #selector(openSelection)), ("Open With", nil),
             ("Open in Editor", #selector(openInEditor)),
+            ("Open in Terminal", #selector(openInTerminal)),
             ("Quick Look", #selector(togglePreviewPanel)), ("-", nil),
             ("Rename", #selector(renameSelection)),
             ("Duplicate", #selector(duplicate)),
@@ -478,6 +484,42 @@ extension ContentController: QLPreviewPanelDataSource, QLPreviewPanelDelegate
             guard let event, event.type == .keyDown else { return false }
             browser.focusView.keyDown(with: event)
             return true
+        }
+    }
+}
+
+/// The terminal app from Settings (Terminal by default), opened at
+/// folders.
+enum Terminal {
+    static let key = "terminalApp"
+    static let fallback = "/System/Applications/Utilities/Terminal.app"
+
+    /// Each selected folder, or the folder holding each selected file;
+    /// the current folder when nothing is selected.
+    nonisolated static func folders(for items: [FileItem], in folder: URL)
+        -> [URL]
+    {
+        guard !items.isEmpty else { return [folder] }
+        var seen = Set<URL>()
+        return items.map {
+            $0.isFolder ? $0.url : $0.url.deletingLastPathComponent()
+        }.filter { seen.insert($0).inserted }
+    }
+
+    // ponytail: hands the folders over like `open -a`, which Terminal,
+    // iTerm2, Ghostty and Warp answer with a shell there; terminals that
+    // ignore folders (Alacritty, WezTerm) would need their own arguments.
+    static func open(_ folders: [URL]) {
+        let path = UserDefaults.standard.string(forKey: key) ?? ""
+        let app = URL(fileURLWithPath: path.isEmpty ? fallback : path)
+        Task {
+            do {
+                try await NSWorkspace.shared.open(
+                    folders, withApplicationAt: app,
+                    configuration: NSWorkspace.OpenConfiguration())
+            } catch {
+                NSAlert(error: error).runModal()
+            }
         }
     }
 }

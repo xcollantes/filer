@@ -8,8 +8,9 @@ import UniformTypeIdentifiers
 nonisolated struct SettingsFile: Codable, Equatable {
     static let version = 1
     /// Plain settings that travel. Add a new setting's key here.
-    static let keys = ["imageEditor", "videoEditor", "newWindowFolder",
-                       "blurImages", "blurOnLaunch", "stripOnDrag"]
+    static let keys = ["imageEditor", "videoEditor", "terminalApp",
+                       "newWindowFolder", "blurImages", "blurOnLaunch",
+                       "stripOnDrag"]
 
     var app = "Filer"
     var version = Self.version

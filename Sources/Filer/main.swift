@@ -56,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "Open", "openSelection:", down, hidden: true),
         m("File", "Open With"),
         m("File", "Open in Editor", "openInEditor:", "e"),
+        m("File", "Open in Terminal", "openInTerminal:", "t",
+          [.command, .option]),
         m("File", "Quick Look", "togglePreviewPanel:", "y"),
         m("File", "Show Info", "showInfo:", "i"),
         m("File", "Close Window", "performClose:", "w"),
@@ -358,6 +360,7 @@ struct SettingsView: View {
     @AppStorage("imageEditor") private var imageEditor = ""
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
+    @AppStorage(Terminal.key) private var terminal = ""
     @AppStorage(Blur.key) private var blur = false
     @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
     @AppStorage(DragOut.key) private var strip = true
@@ -370,6 +373,8 @@ struct SettingsView: View {
                 Form {
                     choose("Image editor (⌘E)", $imageEditor, app: true)
                     choose("Video editor (⌘E)", $videoEditor, app: true)
+                    choose("Terminal (⌥⌘T)", $terminal, app: true,
+                           none: "Terminal")
                     choose("New windows open", $newWindowFolder, app: false)
                     Toggle("Blur all images and videos", isOn: $blur)
                     Toggle("Turn blur on when Filer opens",
@@ -392,12 +397,13 @@ struct SettingsView: View {
         }
     }
 
-    private func choose(_ label: String, _ value: Binding<String>, app: Bool)
-        -> some View
+    private func choose(_ label: String, _ value: Binding<String>, app: Bool,
+                        none: String? = nil) -> some View
     {
         LabeledContent(label) {
             HStack {
-                Text(value.wrappedValue.isEmpty ? (app ? "None" : "Home")
+                Text(value.wrappedValue.isEmpty
+                    ? none ?? (app ? "None" : "Home")
                     : FileManager.default.displayName(
                         atPath: value.wrappedValue))
                     .foregroundStyle(.secondary)

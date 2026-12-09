@@ -179,3 +179,11 @@ nonisolated func tempDir() throws -> URL {
         to: FileManager.default.temporaryDirectory
             .appendingPathComponent("filer-mosaic.png"))
 }
+
+@Test func terminalOpensAtFoldersAndTheFoldersHoldingFiles() {
+    let here = URL(fileURLWithPath: "/here")
+    #expect(Terminal.folders(for: [], in: here) == [here])
+    let picked = [item("a.jpg"), item("Keepers", folder: true), item("b.jpg")]
+    #expect(Terminal.folders(for: picked, in: here).map(\.path)
+            == ["/x", "/x/Keepers"])
+}
