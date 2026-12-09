@@ -8,6 +8,10 @@ as one set. AppKit window shell with SwiftUI panels, Apple frameworks only.
 ![Filer showing a folder of photos as square tiles, with the side panel
 open](docs/screenshots/hero.png)
 
+**[Download Filer.zip](https://github.com/xcollantes/filer/releases/latest/download/Filer.zip)**
+(macOS 26, Apple Silicon, notarized). Unzip and drag `Filer.app` to
+Applications.
+
 ## Highlights
 
 - **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
@@ -28,23 +32,23 @@ open](docs/screenshots/hero.png)
 
 ## Filer vs Finder
 
-| What you can do                                   | Filer | Finder                  |
-| ------------------------------------------------- | :---: | ----------------------- |
-| Cut with ⌘X, then paste with ⌘V to move files     |  ✅   | ❌ ⌘C, then ⌥⌘V         |
-| See RAW+JPEG, Live Photo and sidecars as one item |  ✅   | ❌ one icon per file    |
-| Move the selection to a folder with one key (1–9) |  ✅   | ❌                      |
-| Square thumbnails up to 600 pt, edge to edge      |  ✅   | ❌ icons up to 512 pt   |
-| See the photos inside a folder on its tile        |  ✅   | ❌                      |
-| Shuttle video with J/K/L, step frames with , / .  |  ✅   | ❌                      |
-| Edit caption, title, keywords, creator, date      |  ✅   | ❌ read-only            |
-| Remove a photo's location                         |  ✅   | ❌                      |
-| Strip GPS and camera data from photos dragged out |  ✅   | ❌                      |
-| Settle name clashes before anything moves         |  ✅   | ❌ asks during a copy   |
-| Keep a replaced item in the Trash                 |  ✅   | ❌                      |
-| Paste copied image data as a file                 |  ✅   | ❌                      |
-| Search commands, settings and files in one box    |  ✅   | ❌ Help menu, Spotlight |
-| Rebind every shortcut, grid keys included         |  ✅   | ❌ menu items only      |
-| Blur every thumbnail and preview (⇧⌘B)            |  ✅   | ❌                      |
+| What you can do                                   | Filer | Finder                 |
+|---------------------------------------------------|:-----:|------------------------|
+| Cut with ⌘X, then paste with ⌘V to move files     |   ✅   | ❌ ⌘C, then ⌥⌘V         |
+| See RAW+JPEG, Live Photo and sidecars as one item |   ✅   | ❌ one icon per file    |
+| Move the selection to a folder with one key (1–9) |   ✅   | ❌                      |
+| Square thumbnails up to 600 pt, edge to edge      |   ✅   | ❌ icons up to 512 pt   |
+| See the photos inside a folder on its tile        |   ✅   | ❌                      |
+| Shuttle video with J/K/L, step frames with , / .  |   ✅   | ❌                      |
+| Edit caption, title, keywords, creator, date      |   ✅   | ❌ read-only            |
+| Remove a photo's location                         |   ✅   | ❌                      |
+| Strip GPS and camera data from photos dragged out |   ✅   | ❌                      |
+| Settle name clashes before anything moves         |   ✅   | ❌ asks during a copy   |
+| Keep a replaced item in the Trash                 |   ✅   | ❌                      |
+| Paste copied image data as a file                 |   ✅   | ❌                      |
+| Search commands, settings and files in one box    |   ✅   | ❌ Help menu, Spotlight |
+| Rebind every shortcut, grid keys included         |   ✅   | ❌ menu items only      |
+| Blur every thumbnail and preview (⇧⌘B)            |   ✅   | ❌                      |
 
 ## A closer look
 
@@ -187,6 +191,12 @@ xcrun notarytool store-credentials filer \
 make dist                 # Filer.zip, takes a few minutes
 ```
 
+Publish it as the release the README's download link points at:
+
+```sh
+gh release create v0.1 Filer.zip --title "Filer 0.1"
+```
+
 Unzip and drag `Filer.app` to Applications. Switching your own copy between
 `make install` (Apple Development) and the `make dist` build changes its
 signature, so macOS asks for folder access once more.
@@ -196,7 +206,7 @@ signature, so macOS asks for folder access once more.
 Finder's standard shortcuts are kept. New or changed:
 
 | Keys                     | Action                                           |
-| ------------------------ | ------------------------------------------------ |
+|--------------------------|--------------------------------------------------|
 | ⌘X / ⌘V                  | Cut, then paste moves (Finder can't see our cut) |
 | ⌥⌘V                      | Move item here                                   |
 | ⌥⌘C                      | Copy path                                        |
