@@ -261,6 +261,9 @@ final class TileItem: NSCollectionViewItem {
     }
 
     private func fetch(_ item: FileItem, want: Int, id: URL) {
+        // `item` is a folder's cover photo or video, so a folder of
+        // images blurs too.
+        Blur.apply(thumb, media: Blur.applies(to: item))
         if let (img, b) = Thumbnails.shared.cached(item, bucket: want) {
             thumb.layer?.contents = img
             bucket = b
