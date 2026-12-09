@@ -371,7 +371,9 @@ struct SettingsView: View {
                            isOn: $strip)
                 }
                 .formStyle(.grouped)
-                .frame(width: 520)
+                // A grouped Form scrolls, so it has no height of its own:
+                // without one the window opens too short to show it.
+                .frame(width: 520, height: 400)
             }
             Tab("Shortcuts", systemImage: "keyboard", value: "Shortcuts") {
                 ShortcutsView()

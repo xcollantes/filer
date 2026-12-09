@@ -266,6 +266,7 @@ enum SelfTest {
         window.makeKeyAndOrderFront(nil)
         try await wait()
 
+        try await settingsWindow()
         try await powerMenu(c)
         if let keepers = c.model.entries.first(where: {
             $0.item.name == "Keepers" })
@@ -288,6 +289,22 @@ enum SelfTest {
                               slot: slot)
         try await sidebarClick(c, slot: slot)
         print("Window frame:", window.frame)
+    }
+
+    /// Settings opens on General with its rows showing.
+    private static func settingsWindow() async throws {
+        let saved = UserDefaults.standard.string(forKey: "settingsTab")
+        defer { UserDefaults.standard.set(saved, forKey: "settingsTab") }
+        for tab in ["General", "Shortcuts"] {
+            UserDefaults.standard.set(tab, forKey: "settingsTab")
+            AppDelegate.shared.showSettings(nil)
+            try await wait(1)
+            let w = NSApp.windows.first { $0.title == "Filer Settings" }
+            check((w?.contentLayoutRect.height ?? 0) > 300,
+                  "Settings opens on \(tab) at full height")
+            w?.close()
+            try await wait()
+        }
     }
 
     /// ⌘K opens the power menu; typing finds a command with its
