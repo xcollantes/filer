@@ -337,23 +337,28 @@ struct MetadataEditor: View {
                 row("Taken") { taken }
                 if saved.hasLocation { row("Location") { location } }
             }
-            if fields != saved {
-                HStack {
-                    Spacer()
-                    Button("Revert", action: revert).focusable(false)
-                    Button("Save", action: save).focusable(false)
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(saving)
-                }
+            if saving {
+                Text("Saving…").font(.caption).foregroundStyle(.secondary)
             }
         }
         .textFieldStyle(.roundedBorder)
         .font(.callout)
-        .onExitCommand(perform: revert)
+        .onExitCommand(perform: focusGrid)
         .task(id: entry.item) {
-            saved = await MediaFields.read(entry)
-            fields = saved
+            let read = await MediaFields.read(entry)
+            // The file changes under us when a save lands: keep any
+            // typing that happened since.
+            if fields == saved { fields = read }
+            saved = read
         }
+        // Autosave a second after the last edit (each keystroke restarts
+        // the wait), and at once when another file gets selected.
+        .task(id: fields) {
+            guard fields != saved, !saving else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { Task { await save() } }
+        }
+        .onDisappear { if fields != saved, !saving { Task { await save() } } }
     }
 
     private func row(_ label: String, @ViewBuilder _ field: () -> some View)
@@ -389,26 +394,24 @@ struct MetadataEditor: View {
                 }
             }
         } else {
-            Text("Removed on save").foregroundStyle(.secondary)
+            Text("Removed").foregroundStyle(.secondary)
         }
     }
 
-    private func revert() {
-        fields = saved
-        focusGrid()
-    }
-
-    private func save() {
+    /// Saves until the file matches the fields; edits made during a
+    /// slow save (a video export) go out in the next pass.
+    private func save() async {
         saving = true
-        focusGrid()
-        Task {
+        defer { saving = false }
+        while fields != saved {
+            let f = fields
             do {
-                try await MediaFields.save(fields, was: saved, to: entry)
-                saved = fields
+                try await MediaFields.save(f, was: saved, to: entry)
+                saved = f
             } catch {
                 NSAlert(error: error).runModal()
+                return
             }
-            saving = false
         }
     }
 

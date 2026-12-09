@@ -334,27 +334,18 @@ enum SelfTest {
         select(c, "photo.jpg")
         try await wait(1)
         check(field(window.contentView!) != nil, "metadata field found")
-        // SwiftUI only sees Esc and ⌘↩ in the key window.
-        guard NSApp.isActive, window.isKeyWindow else {
-            print("SKIP metadata keys (app inactive: screen locked?)")
-            return
-        }
-        _ = try await type("dropped")
-        key(53, "\u{1B}")
-        try await wait()
-        check(window.firstResponder === grid,
-              "Esc in a metadata field focuses the grid")
-        check(field(window.contentView!)?.stringValue == "",
-              "Esc reverts the edit")
-        check(MediaFields.readImage(url).keywords == "",
-              "Esc writes nothing")
-
         _ = try await type("selftest")
-        key(36, "\r", nil, .command)
-        try await wait(1.5)
+        try await wait(1)
         check(MediaFields.readImage(url).keywords == "selftest",
-              "⌘↩ saves keywords into the file")
-        check(window.firstResponder === grid, "save focuses the grid")
+              "typing autosaves keywords into the file")
+        // SwiftUI only sees Esc in the key window.
+        if NSApp.isActive, window.isKeyWindow {
+            key(53, "\u{1B}")
+            try await wait()
+            check(window.firstResponder === grid,
+                  "Esc in a metadata field focuses the grid")
+        }
+        window.makeFirstResponder(grid)
         shortcut(6, .maskCommand)
         try await wait(1)
         check(MediaFields.readImage(url).keywords == "",

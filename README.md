@@ -106,7 +106,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌃⌘1 / ⌃⌘2              | Grid / list                                      |
 | ⌘+ / ⌘− / pinch        | Tile size (80–600 pt)                            |
 | ⇧⌘P / ⌘I               | Side preview / jump to its info                  |
-| ⌘↩ / Esc               | Save / revert metadata edits in the side panel   |
+| Esc                    | Leave a metadata field (edits save as you type)  |
 | ⇧⌘.                    | Show hidden files                                |
 | ⌘[ / ⌘] / ⌘↑           | Back / forward / enclosing folder                |
 | ⇧⌘G                    | Go to Folder (Tab completes the path)            |
