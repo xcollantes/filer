@@ -217,12 +217,15 @@ Finder's standard shortcuts are kept. New or changed:
 | Return                   | Rename inline (base name selected)               |
 | ⌘O / ⌘↓ / double-click   | Open                                             |
 | ⌘E                       | Open in your image or video editor (Settings)    |
+| ⌥⌘T                      | Open a terminal at the selection (Settings)      |
 | ⇧⌘E                      | Eject the current volume                         |
 | ⌘D / ⇧⌘N                 | Duplicate / new folder                           |
 | ⌘⌫ / ⌥⌘⌫                 | Move to Trash / delete immediately (confirmed)   |
 | ⌃⌘1 / ⌃⌘2                | Grid / list                                      |
 | ⌘+ / ⌘− / pinch          | Tile size (80–600 pt)                            |
 | ⇧⌘P / ⌘I                 | Side preview / jump to its info                  |
+| ⌥⌘1 / ⌥⌘2 / ⌥⌘3          | Focus sidebar / files / side preview             |
+| ⌥⌘E                      | Edit the description in the side preview         |
 | Esc                      | Leave a metadata field (edits save as you type)  |
 | ⇧⌘.                      | Show hidden files                                |
 | ⌘[ / ⌘] / ⌘↑             | Back / forward / enclosing folder                |
