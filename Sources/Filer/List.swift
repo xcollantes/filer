@@ -85,7 +85,11 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
 
     @objc private func doubleClicked() {
         let r = table.clickedRow
-        if r >= 0, r < rows.count { content.open([rows[r].entry]) }
+        if r >= 0, r < rows.count {
+            content.open([rows[r].entry],
+                         newTab: NSApp.currentEvent?.modifierFlags
+                             .contains(.command) == true)
+        }
     }
 
     func reload() {

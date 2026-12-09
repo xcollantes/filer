@@ -113,6 +113,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘K                     | Power Menu: commands, settings, files, folders   |
 | ⌃⌘T                    | Add folder to the sidebar                        |
 | ⌘T / ⌘N                | New tab / new window                             |
+| ⌘-click / ⌘-double-click | Sidebar / folder: open in a new tab            |
 | ⌘1–⌘8 / ⌘9             | Show that tab / the last tab                     |
 | ⌘F                     | Filter the current folder                        |
 

@@ -256,6 +256,21 @@ enum SelfTest {
         try await wait()
 
         try await powerMenu(c)
+        if let keepers = c.model.entries.first(where: {
+            $0.item.name == "Keepers" })
+        {
+            let tabs = window.tabbedWindows?.count ?? 1
+            c.content.open([keepers], newTab: true)
+            try await wait(0.8)
+            let tab = NSApp.windows.first { ($0.windowController
+                as? BrowserWindowController)?.model.folder == keepers.item.url }
+            check(window.tabbedWindows?.count == tabs + 1 && tab != nil
+                  && c.model.folder != keepers.item.url,
+                  "⌘-double-click opens the folder in a new tab")
+            tab?.close()
+            window.makeKeyAndOrderFront(nil)
+            try await wait()
+        }
         try await listKeys(c, slot: slot)
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
         try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),

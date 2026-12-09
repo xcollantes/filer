@@ -45,7 +45,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         super.init(window: window)
         window.delegate = self
         let sidebar = NSHostingController(rootView: SidebarView(
-            model: model, open: { [weak self] in self?.navigate($0) }))
+            model: model, open: { [weak self] url in
+                // ⌘-click opens the folder in a new tab, as in Finder.
+                if NSApp.currentEvent?.modifierFlags
+                    .contains(.command) == true
+                {
+                    self?.openTab(url)
+                } else {
+                    self?.navigate(url)
+                }
+            }))
         let inspector = NSHostingController(
             rootView: InspectorView(model: model))
         sidebar.sizingOptions = []
@@ -99,8 +108,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         AppDelegate.shared.closed(self)
     }
 
-    override func newWindowForTab(_ sender: Any?) {
-        let c = AppDelegate.shared.makeController(folder: model.folder)
+    override func newWindowForTab(_ sender: Any?) { openTab(model.folder) }
+
+    func openTab(_ url: URL) {
+        let c = AppDelegate.shared.makeController(folder: url)
         window?.addTabbedWindow(c.window!, ordered: .above)
         c.window?.makeKeyAndOrderFront(nil)
     }

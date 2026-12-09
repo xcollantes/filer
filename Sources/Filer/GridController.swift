@@ -46,7 +46,11 @@ final class GridController: NSObject, BrowserView, NSCollectionViewDataSource,
         grid.setDraggingSourceOperationMask(.every, forLocal: false)
         grid.onKey = { [unowned content] in content.handleKey($0) }
         grid.onOpen = { [unowned self] i in
-            if i < shown.count { content.open([shown[i]]) }
+            if i < shown.count {
+                content.open([shown[i]],
+                             newTab: NSApp.currentEvent?.modifierFlags
+                                 .contains(.command) == true)
+            }
         }
         grid.onSelect = { [unowned self] in selectionDidChange() }
         grid.onPinch = { [unowned self] m in

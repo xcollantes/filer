@@ -191,10 +191,18 @@ final class ContentController: NSViewController, NSMenuItemValidation {
 
     // MARK: Open
 
-    func open(_ entries: [Entry]) {
+    /// Opens files; the first folder opens here, or in a new tab when
+    /// `newTab` (⌘-double-click).
+    func open(_ entries: [Entry], newTab: Bool = false) {
         for e in entries {
             if e.item.isFolder {
-                model.go(to: e.item.url)
+                if newTab, let c = view.window?.windowController
+                    as? BrowserWindowController
+                {
+                    c.openTab(e.item.url)
+                } else {
+                    model.go(to: e.item.url)
+                }
                 return
             }
             NSWorkspace.shared.open(e.item.url)
