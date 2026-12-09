@@ -190,6 +190,9 @@ struct SidebarView: View {
             DropRules.perform(urls, into: url)
         }
         .contextMenu {
+            if !places.quickMove.contains(url), places.quickMove.count < 9 {
+                Button("Add to Quick Move") { places.addQuickMove(url) }
+            }
             if places.favorites.contains(url)
                 || places.quickMove.contains(url)
             {
