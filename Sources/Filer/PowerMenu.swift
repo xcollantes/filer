@@ -177,9 +177,20 @@ struct PowerItem: Identifiable {
         panel.contentViewController = NSHostingController(
             rootView: PowerMenuView(menu: menu))
         menu.panel = panel
+        // Size the panel to its content first, or the maths below would
+        // centre a zero-size panel.
+        panel.setContentSize(panel.contentViewController!.view.fittingSize)
         let f = window.frame, size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: f.midX - size.width / 2,
-                                     y: f.maxY - 120 - size.height))
+        // Centred on the window, kept on its screen.
+        var origin = NSPoint(x: f.midX - size.width / 2,
+                             y: f.midY - size.height / 2)
+        if let screen = window.screen?.visibleFrame {
+            origin.x = min(max(origin.x, screen.minX),
+                           screen.maxX - size.width)
+            origin.y = min(max(origin.y, screen.minY),
+                           screen.maxY - size.height)
+        }
+        panel.setFrameOrigin(origin)
         panel.makeKeyAndOrderFront(nil)
     }
 }

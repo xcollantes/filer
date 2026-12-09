@@ -324,6 +324,9 @@ enum SelfTest {
             return check(false, "⌘K opens the power menu")
         }
         check(true, "⌘K opens the power menu")
+        check(abs(panel.frame.midX - window.frame.midX) < 2
+              && abs(panel.frame.midY - window.frame.midY) < 2,
+              "power menu opens centred on the window")
         menu.text = "as list"
         let hit = menu.results.first
         check(hit?.title == "as List" && hit?.shortcut.isEmpty == false,
