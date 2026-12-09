@@ -158,6 +158,17 @@ enum SelfTest {
         // which an inactive app lacks: target it like simMenu.
         retarget(NSApp.mainMenu!)
         check(window.firstResponder === grid, "grid is first responder")
+        func stacks(_ v: NSView) -> [NSStackView] {
+            ((v as? NSStackView).map { [$0] } ?? []) + v.subviews.flatMap(stacks)
+        }
+        let title = stacks(window.contentView!.superview!).first {
+            $0.views.first is NSImageView && $0.superview
+                === window.contentView!.superview
+        }
+        check((title?.views.last as? NSTextField)?.stringValue == window.title
+              && title.map { !$0.isHidden && $0.frame.minY
+                  > window.contentLayoutRect.maxY - 60 } == true,
+              "app icon and folder name sit in the title bar")
         let names = c.model.entries.map(\.item.name)
         check(names.contains("IMG_1.JPG") && !names.contains("IMG_1.CR3"),
               "RAW+JPEG shown as one tile")

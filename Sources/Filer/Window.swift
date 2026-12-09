@@ -16,6 +16,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     private var viewGroup: NSToolbarItemGroup?
     private var kindGroup: NSToolbarItemGroup?
     private weak var goField: NSTextField?
+    private weak var titleLabel: NSTextField?
 
     static let places: [URL] = {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -75,20 +76,47 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
         window.toolbarStyle = .unified
+        // Our own title with the app icon, drawn in the title bar (a
+        // unified toolbar hides the document icon until hover, and
+        // toolbar items get a glass pill).
+        window.titleVisibility = .hidden
+        addTitle(to: window)
         track { [weak self] in self?.folderChanged() }
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    private func addTitle(to window: NSWindow) {
+        guard let frame = window.contentView?.superview,
+              let close = window.standardWindowButton(.closeButton)
+        else { return }
+        let icon = NSImageView(image: NSApp.applicationIconImage)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        let label = NSTextField(labelWithString: "")
+        label.font = .systemFont(ofSize: 15, weight: .bold)
+        label.lineBreakMode = .byTruncatingTail
+        titleLabel = label
+        let title = NSStackView(views: [icon, label])
+        title.spacing = 6
+        title.translatesAutoresizingMaskIntoConstraints = false
+        frame.addSubview(title)
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: 30),
+            icon.heightAnchor.constraint(equalToConstant: 30),
+            label.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
+            // Follows the content pane as the sidebar opens and closes.
+            title.leadingAnchor.constraint(
+                equalTo: content.view.leadingAnchor, constant: 14),
+            title.centerYAnchor.constraint(equalTo: close.centerYAnchor),
+        ])
+    }
 
     private func folderChanged() {
         guard let window else { return }
         let url = model.folder
         window.title = FileManager.default.displayName(atPath: url.path)
         window.representedURL = url
-        // The app icon in place of the folder icon left of the title; the
-        // path menu (⌘-click) and dragging still work.
-        window.standardWindowButton(.documentIconButton)?.image =
-            NSApp.applicationIconImage
+        titleLabel?.stringValue = window.title
         viewGroup?.selectedIndex = model.viewMode.rawValue
         kindGroup?.selectedIndex = model.kind.rawValue
     }
@@ -292,8 +320,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     func toolbarDefaultItemIdentifiers(_ t: NSToolbar)
         -> [NSToolbarItem.Identifier]
     {
-        [.toggleSidebar, .sidebarTrackingSeparator, ID.nav, .flexibleSpace,
-         ID.view, ID.sort, ID.kind, ID.jobs, ID.share, ID.search,
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace,
+         ID.nav, ID.view, ID.sort, ID.kind, ID.jobs, ID.share, ID.search,
          .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
     }
 
