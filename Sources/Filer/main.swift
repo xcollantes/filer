@@ -36,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Filer", "About Filer", "orderFrontStandardAboutPanel:"),
         m("Filer", "-"),
         m("Filer", "Settings…", "showSettings:", ","),
+        m("Filer", "Export Settings…", "exportSettings:"),
+        m("Filer", "Import Settings…", "importSettings:"),
         m("Filer", "-"),
         m("Filer", "Services"),
         m("Filer", "-"),
@@ -332,6 +334,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
+    @objc func exportSettings(_ sender: Any?) { SettingsTransfer.export() }
+    @objc func importSettings(_ sender: Any?) {
+        SettingsTransfer.importFile()
+    }
+
     @objc func showSettings(_ sender: Any?) {
         if settings == nil {
             let w = NSWindow(contentViewController: NSHostingController(
@@ -369,6 +376,10 @@ struct SettingsView: View {
                            isOn: $blurOnLaunch)
                     Toggle("Strip metadata from photos dragged out",
                            isOn: $strip)
+                    LabeledContent("Settings file") {
+                        Button("Export…") { SettingsTransfer.export() }
+                        Button("Import…") { SettingsTransfer.importFile() }
+                    }
                 }
                 .formStyle(.grouped)
                 // A grouped Form scrolls, so it has no height of its own:

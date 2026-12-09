@@ -129,6 +129,12 @@ command, menu items and grid keys alike (Space, Return, J/K/L…): click one
 and press new keys, right-click to clear or restore it. A key already in
 use moves to the new command, so no two commands share one.
 
+Filer › Export Settings… saves shortcuts, Favorites, Quick Move and the
+General settings to a JSON file; Import Settings… loads one, on this Mac
+or another. Shortcuts are keyed by command, so a file from an older Filer
+still imports: commands since removed are skipped (and listed), new ones
+keep their defaults, and folders missing on this Mac are left out.
+
 ## How it behaves
 
 - **File sets.** Same folder + same base name → one tile showing the
@@ -184,6 +190,7 @@ Sources/Filer/
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
   PowerMenu.swift       ⌘K search over commands, settings and files
+  SettingsFile.swift    settings export / import
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
 ```

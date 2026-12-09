@@ -72,6 +72,11 @@ import SwiftUI
         save()
     }
 
+    func setFavorites(_ urls: [URL]) {
+        favorites = urls
+        save()
+    }
+
     func moveFavorites(_ from: IndexSet, _ to: Int) {
         favorites.move(fromOffsets: from, toOffset: to)
         save()

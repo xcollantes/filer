@@ -130,7 +130,7 @@ enum GridKey: String, CaseIterable {
     static let shared = Shortcuts()
     private let store: UserDefaults
     /// id → chosen shortcut; a nil value means "no shortcut".
-    private var overrides: [String: Shortcut?]
+    private(set) var overrides: [String: Shortcut?]
 
     init(store: UserDefaults = .standard) {
         self.store = store
@@ -164,6 +164,28 @@ enum GridKey: String, CaseIterable {
     func resetAll() {
         overrides = [:]
         save()
+    }
+
+    /// Replaces every override (a settings import). Ids of commands that
+    /// no longer exist are skipped and returned; a key bound twice goes
+    /// to the later command, as when recording.
+    func replace(with new: [String: Shortcut?]) -> [String] {
+        overrides = [:]
+        var skipped: [String] = []
+        for (id, s) in new.sorted(by: { $0.key < $1.key }) {
+            guard let c = Command.all.first(where: { $0.id == id }) else {
+                skipped.append(id)
+                continue
+            }
+            for other in Command.all where s != nil && other.id != id
+                && shortcut(for: other) == s
+            {
+                overrides[other.id] = .some(nil)
+            }
+            overrides[id] = s == c.fallback ? nil : .some(s)
+        }
+        save()
+        return skipped
     }
 
     func gridKey(for e: NSEvent) -> GridKey? {
