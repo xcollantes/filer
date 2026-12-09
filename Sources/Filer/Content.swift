@@ -121,8 +121,31 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         case let key?:
             guard let video = videoTarget else { return false }
             return VideoKeys.handle(key, model: model, video: video)
-        case nil: return false
+        case nil: return menuKey(e)
         }
+    }
+
+    /// Runs the enabled menu command bound to a key without ⌘ or ⌃
+    /// (Quick Move 1–9 by default): AppKit only matches menu key
+    /// equivalents that carry one, and the grid swallows the rest.
+    private func menuKey(_ e: NSEvent) -> Bool {
+        guard let s = Shortcut(event: e),
+              s.flags.isDisjoint(with: [.command, .control]),
+              let menu = NSApp.mainMenu else { return false }
+        func find(_ m: NSMenu) -> (NSMenu, Int)? {
+            m.update()
+            for (i, item) in m.items.enumerated() {
+                if let sub = item.submenu, let hit = find(sub) { return hit }
+                if item.isEnabled, !item.keyEquivalent.isEmpty,
+                   Shortcut(key: item.keyEquivalent,
+                            mods: item.keyEquivalentModifierMask) == s
+                { return (m, i) }
+            }
+            return nil
+        }
+        guard let (m, i) = find(menu) else { return false }
+        m.performActionForItem(at: i)
+        return true
     }
 
     private var videoTarget: Entry? {
