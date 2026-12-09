@@ -114,6 +114,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("View", "Show Preview", "toggleInspector:", "p", [.command, .shift]),
         m("View", "Show Hidden Files", "toggleHidden:", ".",
           [.command, .shift]),
+        m("View", "-"),
+        m("View", "Focus Sidebar", "focusSidebar:", "1", [.command, .option]),
+        m("View", "Focus Files", "focusFiles:", "2", [.command, .option]),
+        m("View", "Focus Preview", "focusPreview:", "3", [.command, .option]),
+        m("View", "Edit Description", "editDescription:", "e",
+          [.command, .option]),
 
         m("Go", "Back", "goBack:", "["),
         m("Go", "Forward", "goForward:", "]"),

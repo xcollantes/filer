@@ -255,6 +255,8 @@ enum SortKey: Int { case name, date, size, kind }
     var fit = false
     /// Bumped by ⌘I so the side preview scrolls to its info.
     var infoRequest = 0
+    /// Bumped by Edit Description to focus the side panel's field.
+    var descriptionRequest = 0
     /// The side preview's player, driven by J/K/L from the grid.
     @ObservationIgnored weak var playerView: AVPlayerView?
 

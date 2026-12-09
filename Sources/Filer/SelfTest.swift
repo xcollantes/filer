@@ -295,6 +295,7 @@ enum SelfTest {
         }
         try await listKeys(c, slot: slot)
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
+        try await focusKeys(c, dir)
         try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),
                               slot: slot)
         try await sidebarClick(c, slot: slot)
@@ -406,6 +407,46 @@ enum SelfTest {
         try await wait(1)
         check(MediaFields.readImage(url).keywords == "",
               "⌘Z restores the original file")
+    }
+
+    /// ⌥⌘1/2/3 move the keyboard between the panes and ⌥⌘E into the
+    /// description, even with the panel closed; arrows in the sidebar
+    /// navigate and keep the keyboard there.
+    private static func focusKeys(_ c: BrowserWindowController,
+                                  _ dir: URL) async throws
+    {
+        func field() -> NSTextField? {
+            (window.firstResponder as? NSTextView)?.delegate as? NSTextField
+        }
+        let grid = c.content.grid.grid
+        let split = window.contentViewController as? NSSplitViewController
+        select(c, "photo.jpg")
+        try await wait(1)
+        shortcut(20, [.maskCommand, .maskAlternate])
+        try await wait()
+        check(field() != nil, "⌥⌘3 focuses the side panel: "
+              + "\(field()?.placeholderString ?? "\(window.firstResponder!)")")
+        shortcut(19, [.maskCommand, .maskAlternate])
+        try await wait()
+        check(window.firstResponder === grid, "⌥⌘2 focuses the grid")
+        split?.splitViewItems.last?.isCollapsed = true
+        try await wait()
+        shortcut(14, [.maskCommand, .maskAlternate])
+        try await wait(1)
+        check(split?.splitViewItems.last?.isCollapsed == false
+              && field()?.placeholderString == "Description",
+              "⌥⌘E opens the panel and focuses the description")
+        shortcut(18, [.maskCommand, .maskAlternate])
+        try await wait()
+        let list = window.firstResponder as? NSTableView
+        check(list != nil, "⌥⌘1 focuses the sidebar")
+        key(125, String(UnicodeScalar(NSDownArrowFunctionKey)!))
+        try await wait(1)
+        check(c.model.folder != dir && window.firstResponder === list,
+              "↓ in the sidebar navigates and keeps the keyboard there")
+        c.navigate(dir)
+        try await wait(1)
+        select(c, "photo.jpg")
     }
 
     /// Return and 1 in list view.

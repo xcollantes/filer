@@ -10,6 +10,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     let model: BrowserModel
     let content: ContentController
     private let split = NSSplitViewController()
+    private var sidebarItem: NSSplitViewItem!
     private var inspectorItem: NSSplitViewItem!
     private let localUndo = UndoManager()
     private var search: NSSearchToolbarItem?
@@ -48,27 +49,27 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         let sidebar = NSHostingController(rootView: SidebarView(
             model: model, open: { [weak self] url in
                 // ⌘-click opens the folder in a new tab, as in Finder.
-                if NSApp.currentEvent?.modifierFlags
-                    .contains(.command) == true
-                {
+                let e = NSApp.currentEvent
+                if e?.modifierFlags.contains(.command) == true {
                     self?.openTab(url)
                 } else {
-                    self?.navigate(url)
+                    // Arrow keys keep the keyboard in the sidebar.
+                    self?.navigate(url, focus: e?.type != .keyDown)
                 }
             }))
         let inspector = NSHostingController(
             rootView: InspectorView(model: model))
         sidebar.sizingOptions = []
         inspector.sizingOptions = []
-        let side = NSSplitViewItem(sidebarWithViewController: sidebar)
-        side.minimumThickness = 180
-        side.maximumThickness = 320
+        sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+        sidebarItem.minimumThickness = 180
+        sidebarItem.maximumThickness = 320
         let middle = NSSplitViewItem(viewController: content)
         middle.minimumThickness = 320
         inspectorItem = NSSplitViewItem(inspectorWithViewController: inspector)
         inspectorItem.minimumThickness = 260
         inspectorItem.maximumThickness = 900
-        split.splitViewItems = [side, middle, inspectorItem]
+        split.splitViewItems = [sidebarItem, middle, inspectorItem]
         window.contentViewController = split
         window.setContentSize(NSSize(width: 1280, height: 800))
         let toolbar = NSToolbar(identifier: "FilerToolbar")
@@ -125,12 +126,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         kindGroup?.selectedIndex = model.kind.rawValue
     }
 
-    func navigate(_ url: URL) {
+    func navigate(_ url: URL, focus: Bool = true) {
         search?.searchField.stringValue = ""
         model.filterText = ""
         model.go(to: url)
         // Focus returns to the grid after a sidebar click.
-        DispatchQueue.main.async { self.content.focusBrowser() }
+        if focus { DispatchQueue.main.async { self.content.focusBrowser() } }
     }
 
     // MARK: Window delegate
@@ -277,6 +278,49 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         model.infoRequest += 1
     }
 
+    // MARK: Focus
+
+    @objc func focusSidebar(_ sender: Any?) {
+        sidebarItem.isCollapsed = false
+        let list = Self.first(in: sidebarItem.viewController.view) {
+            $0 is NSTableView
+        }
+        window?.makeFirstResponder(list)
+    }
+
+    @objc func focusFiles(_ sender: Any?) { content.focusBrowser() }
+
+    /// The video player, or else the first control in the side panel.
+    @objc func focusPreview(_ sender: Any?) {
+        inspectorItem.isCollapsed = false
+        let panel = inspectorItem.viewController.view
+        panel.layoutSubtreeIfNeeded()
+        let player = model.playerView.flatMap {
+            $0.isDescendant(of: panel) ? $0 : nil
+        }
+        let target = player ?? panel.subviews.lazy.compactMap {
+            Self.first(in: $0) { $0.canBecomeKeyView }
+        }.first
+        if let target { window?.makeFirstResponder(target) }
+        else { NSSound.beep() }
+    }
+
+    @objc func editDescription(_ sender: Any?) {
+        inspectorItem.isCollapsed = false
+        // After the panel lays out, or its field can't take focus.
+        DispatchQueue.main.async { self.model.descriptionRequest += 1 }
+    }
+
+    private static func first(in v: NSView, where ok: (NSView) -> Bool)
+        -> NSView?
+    {
+        if ok(v) { return v }
+        for sub in v.subviews {
+            if let hit = first(in: sub, where: ok) { return hit }
+        }
+        return nil
+    }
+
     @objc func focusSearch(_ sender: Any?) {
         search?.beginSearchInteraction()
     }
@@ -305,6 +349,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         case #selector(goBack(_:)): return !model.back.isEmpty
         case #selector(goForward(_:)): return !model.forward.isEmpty
         case #selector(selectTab(_:)): return tab(item.tag) != nil
+        case #selector(editDescription(_:)):
+            let sel = model.selectedEntries
+            return sel.count == 1 && MediaFields.editable(sel[0].item)
         default: return true
         }
     }

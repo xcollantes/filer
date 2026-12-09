@@ -65,7 +65,8 @@ struct InspectorView: View {
             }
         }
         if MediaFields.editable(e.item) {
-            MetadataEditor(entry: e).id(e.item.url)
+            MetadataEditor(entry: e, focusRequest: model.descriptionRequest)
+                .id(e.item.url)
         }
         InfoTable(item: e.item, size: e.size).id("info")
     }
@@ -316,6 +317,9 @@ struct InfoTable: View {
 /// the grid, so ⌘Z then undoes the save.
 struct MetadataEditor: View {
     let entry: Entry
+    /// Changes when Edit Description asks for the description field.
+    let focusRequest: Int
+    @FocusState private var describing: Bool
     @State private var saved = MediaFields()
     @State private var fields = MediaFields()
     @State private var saving = false
@@ -325,6 +329,7 @@ struct MetadataEditor: View {
             TextField("Description", text: $fields.description,
                       axis: .vertical)
                 .lineLimit(2...8)
+                .focused($describing)
             Grid(alignment: .leading, horizontalSpacing: 10,
                  verticalSpacing: 4)
             {
@@ -344,6 +349,7 @@ struct MetadataEditor: View {
         .textFieldStyle(.roundedBorder)
         .font(.callout)
         .onExitCommand(perform: focusGrid)
+        .onChange(of: focusRequest) { describing = true }
         .task(id: entry.item) {
             let read = await MediaFields.read(entry)
             // The file changes under us when a save lands: keep any
