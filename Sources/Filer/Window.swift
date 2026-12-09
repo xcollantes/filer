@@ -283,6 +283,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         static let nav = NSToolbarItem.Identifier("nav")
         static let view = NSToolbarItem.Identifier("view")
         static let kind = NSToolbarItem.Identifier("kind")
+        static let sort = NSToolbarItem.Identifier("sort")
         static let jobs = NSToolbarItem.Identifier("jobs")
         static let share = NSToolbarItem.Identifier("share")
         static let search = NSToolbarItem.Identifier("search")
@@ -292,7 +293,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         -> [NSToolbarItem.Identifier]
     {
         [.toggleSidebar, .sidebarTrackingSeparator, ID.nav, .flexibleSpace,
-         ID.view, ID.kind, ID.jobs, ID.share, ID.search,
+         ID.view, ID.sort, ID.kind, ID.jobs, ID.share, ID.search,
          .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
     }
 
@@ -337,6 +338,21 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             g.label = "Kind"
             kindGroup = g
             return g
+        case ID.sort:
+            // The View menu's Sort by items: nil-targeted, so they reach
+            // sortBy: and show the current sort's checkmark. Picking the
+            // current sort again flips its direction.
+            let item = NSMenuToolbarItem(itemIdentifier: id)
+            item.image = image("arrow.up.arrow.down")
+            item.label = "Sort"
+            item.toolTip = "Sort by"
+            item.menu = NSMenu()
+            for spec in AppDelegate.menuTable
+            where spec.action == #selector(sortBy(_:)) {
+                item.menu.addItem(withTitle: spec.title, action: spec.action,
+                                  keyEquivalent: "").tag = spec.tag
+            }
+            return item
         case ID.jobs:
             let item = NSToolbarItem(itemIdentifier: id)
             item.view = NSHostingView(rootView: JobsHUD()
