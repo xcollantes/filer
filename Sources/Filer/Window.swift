@@ -85,6 +85,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         let url = model.folder
         window.title = FileManager.default.displayName(atPath: url.path)
         window.representedURL = url
+        // The app icon in place of the folder icon left of the title; the
+        // path menu (⌘-click) and dragging still work.
+        window.standardWindowButton(.documentIconButton)?.image =
+            NSApp.applicationIconImage
         viewGroup?.selectedIndex = model.viewMode.rawValue
         kindGroup?.selectedIndex = model.kind.rawValue
     }
