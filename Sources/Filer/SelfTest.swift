@@ -159,16 +159,26 @@ enum SelfTest {
         retarget(NSApp.mainMenu!)
         check(window.firstResponder === grid, "grid is first responder")
         func stacks(_ v: NSView) -> [NSStackView] {
-            ((v as? NSStackView).map { [$0] } ?? []) + v.subviews.flatMap(stacks)
+            ((v as? NSStackView).map { [$0] } ?? [])
+                + v.subviews.flatMap(stacks)
         }
         let title = stacks(window.contentView!.superview!).first {
-            $0.views.first is NSImageView && $0.superview
+            $0.views.first is NSButton && $0.superview
                 === window.contentView!.superview
         }
         check((title?.views.last as? NSTextField)?.stringValue == window.title
               && title.map { !$0.isHidden && $0.frame.minY
                   > window.contentLayoutRect.maxY - 60 } == true,
               "app icon and folder name sit in the title bar")
+        (title?.views.first as? NSButton)?.performClick(nil)
+        try await wait()
+        let menu = NSApp.windows.first {
+            $0.isVisible && $0.contentViewController
+                is NSHostingController<PowerMenuView>
+        }
+        check(menu != nil, "clicking the title icon opens the power menu")
+        menu?.cancelOperation(nil)
+        try await wait()
         let names = c.model.entries.map(\.item.name)
         check(names.contains("IMG_1.JPG") && !names.contains("IMG_1.CR3"),
               "RAW+JPEG shown as one tile")

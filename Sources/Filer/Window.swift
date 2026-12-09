@@ -90,8 +90,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         guard let frame = window.contentView?.superview,
               let close = window.standardWindowButton(.closeButton)
         else { return }
-        let icon = NSImageView(image: NSApp.applicationIconImage)
+        // Clicking the icon opens the power menu.
+        let icon = NSButton(image: NSApp.applicationIconImage, target: self,
+                            action: #selector(showPowerMenu(_:)))
+        icon.isBordered = false
         icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.toolTip = "Power Menu"
         let label = NSTextField(labelWithString: "")
         label.font = .systemFont(ofSize: 15, weight: .bold)
         label.lineBreakMode = .byTruncatingTail
