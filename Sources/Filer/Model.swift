@@ -253,6 +253,10 @@ enum SortKey: Int { case name, date, size, kind }
     var tileSize = 200.0
     var showNames = true
     var fit = false
+    /// Showing the Home Page instead of the folder; opening any folder
+    /// leaves it. Nothing stays selected behind it, so the side preview
+    /// is empty too.
+    var home = false { didSet { if home { selection = [] } } }
     /// Bumped by ⌘I so the side preview scrolls to its info.
     var infoRequest = 0
     /// Bumped by Edit Description to focus the side panel's field.
@@ -289,6 +293,7 @@ enum SortKey: Int { case name, date, size, kind }
             forward.removeAll()
         }
         folder = url
+        home = false
         items = []
         entries = []
         selection = []
@@ -377,7 +382,7 @@ enum SortKey: Int { case name, date, size, kind }
         if let index, sel.isEmpty, !entries.isEmpty {
             sel = [min(index, entries.count - 1)]
         }
-        if freshFolder, !items.isEmpty {
+        if freshFolder, !home, !items.isEmpty {
             freshFolder = false
             if sel.isEmpty, !entries.isEmpty {
                 sel = [entries.firstIndex { $0.item.isImage } ?? 0]

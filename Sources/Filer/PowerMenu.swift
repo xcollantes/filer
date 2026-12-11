@@ -30,6 +30,7 @@ struct PowerItem: Identifiable {
         ("Image Editor", "General"), ("Video Editor", "General"),
         ("Terminal", "General"),
         ("Folder New Windows Open", "General"),
+        ("New Windows Open on the Home Page", "General"),
         ("Blur Images and Videos", "General"),
         ("Strip Metadata When Dragging", "General"),
         ("Keyboard Shortcuts", "Shortcuts"),

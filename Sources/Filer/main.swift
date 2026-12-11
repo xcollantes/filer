@@ -133,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Go", "iCloud Drive", "goPlace:", "i", [.command, .shift], tag: 5),
         m("Go", "Applications", "goPlace:", "a", [.command, .shift], tag: 6),
         m("Go", "Utilities", "goPlace:", "u", [.command, .shift], tag: 7),
+        m("Go", "Home Page", "showHomePage:"),
         m("Go", "-"),
         m("Go", "Go to Folder…", "goToFolder:", "g", [.command, .shift]),
         m("Go", "Power Menu…", "showPowerMenu:", "k"),
@@ -270,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func newWindow(_ sender: Any?) {
         let c = makeController(folder: newWindowFolder)
+        c.model.home = UserDefaults.standard.bool(forKey: HomeView.key)
         if let key = NSApp.keyWindow {
             c.window?.setFrameTopLeftPoint(
                 key.cascadeTopLeft(from: NSPoint(x: key.frame.minX,
@@ -366,6 +368,7 @@ struct SettingsView: View {
     @AppStorage("imageEditor") private var imageEditor = ""
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
+    @AppStorage(HomeView.key) private var homePage = false
     @AppStorage(Terminal.key) private var terminal = ""
     @AppStorage(Blur.key) private var blur = false
     @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
@@ -382,6 +385,8 @@ struct SettingsView: View {
                     choose("Terminal (⌥⌘T)", $terminal, app: true,
                            none: "Terminal")
                     choose("New windows open", $newWindowFolder, app: false)
+                    Toggle("New windows open on the Home Page",
+                           isOn: $homePage)
                     Toggle("Blur all images and videos", isOn: $blur)
                     Toggle("Turn blur on when Filer opens",
                            isOn: $blurOnLaunch)
@@ -395,7 +400,7 @@ struct SettingsView: View {
                 .formStyle(.grouped)
                 // A grouped Form scrolls, so it has no height of its own:
                 // without one the window opens too short to show it.
-                .frame(width: 520, height: 400)
+                .frame(width: 520, height: 440)
             }
             Tab("Shortcuts", systemImage: "keyboard", value: "Shortcuts") {
                 ShortcutsView()
