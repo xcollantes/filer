@@ -23,6 +23,8 @@ Applications.
   tiles show up to four of the photos inside.
 - **Side panel.** A large preview beside the grid: it plays video with
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
+- **Convert images.** File › Convert to JPEG, PNG, HEIC or TIFF writes an
+  upright copy of each selected photo, RAW included, with its metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box.
 - **Safe by default.** Name clashes are settled before anything moves,
@@ -286,6 +288,15 @@ keep their defaults, and folders missing on this Mac are left out.
   behind. RAW, video and other files are dragged as originals. A drop
   back into Filer moves or copies the originals; a drop on Finder gets
   the copy, so turn the setting off to drag originals there.
+- **Convert.** File › Convert to JPEG / PNG / HEIC / TIFF (also in ⌘K)
+  writes a copy beside each selected image under the same name with the
+  new extension (`IMG_1.png`, or `IMG_1 2.png` when taken); the original
+  stays. The orientation is applied to the pixels, so the copy is upright
+  everywhere, and EXIF, GPS, IPTC and XMP come along. JPEG and HEIC are
+  saved at 90% quality. RAW files are developed with macOS defaults; a
+  GIF or multi-page TIFF gives its first frame. ⌘Z moves the copies to
+  the Trash. With the same base name, a copy joins the original's file
+  set.
 - **Quick Move.** Drop folders into the sidebar's Quick Move section
   (or File › Add to Quick Move), reorder by dragging, remove with a
   right-click.
@@ -304,6 +315,7 @@ Sources/Filer/
   FileOps.swift         copy engine, moves/trash, undo, conflicts, HUD
   Pasteboard.swift      cut/copy/paste decisions, drop rules, drag-out
                         metadata stripping
+  Convert.swift         File › Convert to JPEG / PNG / HEIC / TIFF
   Sidebar.swift         Favorites, Quick Move, Locations
   Inspector.swift       side preview, player keys, metadata editor
   Metadata.swift        info rows, photo + sidecar metadata read/write

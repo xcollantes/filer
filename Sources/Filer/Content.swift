@@ -184,6 +184,9 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             return sel.count == 1
         case #selector(showPackageContents(_:)):
             return sel.count == 1 && sel[0].item.isPackage
+        case #selector(convertImage(_:)):
+            let type = Convert.formats[item.tag].type
+            return sel.contains { Convert.can($0.item, to: type) }
         default:
             return !sel.isEmpty
         }
@@ -322,6 +325,37 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             catch { presentError(error); break }
         }
         model.reload(index: first)
+    }
+
+    /// Converts each selected image (a set's shown file) to the item's
+    /// format, as copies beside the originals; ⌘Z trashes the copies.
+    @objc func convertImage(_ sender: NSMenuItem) {
+        let (type, ext) = Convert.formats[sender.tag]
+        let files = model.selectedEntries.map(\.item)
+            .filter { Convert.can($0, to: type) }.map(\.url)
+        let name = sender.title
+        Task {
+            let job = Job(title: "Converting \(files.count) image"
+                + (files.count == 1 ? "" : "s"), total: Int64(files.count))
+            Jobs.shared.running.append(job)
+            defer { Jobs.shared.running.removeAll { $0 === job } }
+            var changes: [Change] = []
+            var failed: (any Error)?
+            for (i, url) in files.enumerated()
+                where !job.progress.isCancelled
+            {
+                do {
+                    changes.append(.created(
+                        try await Convert.image(url, to: type, ext: ext)))
+                } catch {
+                    failed = failed ?? error
+                }
+                job.progress.setCurrent(Int64(i + 1))
+            }
+            Undo.record(changes, name: name)
+            Undo.changed(changes.compactMap(\.location))
+            if let failed { presentError(failed) }
+        }
     }
 
     // MARK: Cut / copy / paste
