@@ -414,20 +414,24 @@ struct SettingsView: View {
                         atPath: value.wrappedValue))
                     .foregroundStyle(.secondary)
                 Button("Choose…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = !app
-                    panel.canChooseFiles = app
-                    if app {
-                        panel.allowedContentTypes = [.application]
-                        panel.directoryURL = URL(
-                            fileURLWithPath: "/Applications")
-                    }
-                    if panel.runModal() == .OK, let url = panel.url {
+                    if let url = Self.pick(app: app) {
                         value.wrappedValue = url.path
                     }
                 }
             }
         }
+    }
+
+    /// Asks for an app, or a folder when `app` is false.
+    static func pick(app: Bool) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = !app
+        panel.canChooseFiles = app
+        if app {
+            panel.allowedContentTypes = [.application]
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 

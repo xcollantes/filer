@@ -81,3 +81,22 @@ import AppKit
     #expect(!items.contains { $0.title == "Power Menu…" })
     #expect(PowerMenu.filter(items, "zzqx").isEmpty)
 }
+
+@Test @MainActor func powerMenuSettingsShowTheirStateAndValue() throws {
+    let suite = "filer-test-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(true, forKey: Blur.key)
+    defaults.set("/System/Applications/Preview.app", forKey: "imageEditor")
+    let items = PowerMenu.settingItems(defaults)
+    let blur = try #require(items.first { $0.title == "Blur Images and Videos" })
+    let strip = try #require(items.first {
+        $0.title == "Strip Metadata When Dragging" })
+    let editor = try #require(items.first { $0.title == "Image Editor" })
+    #expect(blur.checked && !strip.checked)
+    #expect(editor.detail.contains("Preview"))
+    guard case .toggle(Blur.key) = blur.action else {
+        Issue.record("Blur row should flip the setting")
+        return
+    }
+}
