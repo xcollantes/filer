@@ -43,6 +43,9 @@ nonisolated struct Entry: Hashable, Sendable, Identifiable {
 /// Same folder + same base name → one set (RAW+JPEG, Live Photo,
 /// sidecars).
 nonisolated enum FileSets {
+    /// Settings: group sets in every window (View › Group File Sets).
+    /// Off unless turned on.
+    static let key = "groupFileSets"
     static let raw: Set<String> = [
         "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng",
         "raf", "orf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf",
@@ -247,7 +250,9 @@ enum SortKey: Int { case name, date, size, kind }
     var ascending = true { didSet { rebuild() } }
     var kind = Kind.all { didSet { rebuild() } }
     var filterText = "" { didSet { rebuild() } }
-    var grouping = true { didSet { rebuild() } }
+    var grouping = UserDefaults.standard.bool(forKey: FileSets.key) {
+        didSet { rebuild() }
+    }
     var showHidden = false { didSet { reload() } }
     var viewMode = ViewMode.grid
     var tileSize = 200.0
@@ -264,6 +269,7 @@ enum SortKey: Int { case name, date, size, kind }
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
+    @ObservationIgnored private var settings: NSObjectProtocol?
     /// Set on navigation; the first listing then selects something so
     /// arrow keys have a starting point.
     @ObservationIgnored private var freshFolder = false
@@ -275,6 +281,16 @@ enum SortKey: Int { case name, date, size, kind }
         ) { [weak self] note in
             let urls = note.object as? [URL] ?? []
             MainActor.assumeIsolated { self?.filesChanged(urls) }
+        }
+        // Group File Sets is one setting for every window.
+        settings = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let on = UserDefaults.standard.bool(forKey: FileSets.key)
+                if let self, on != grouping { grouping = on }
+            }
         }
         go(to: folder, record: false)
     }

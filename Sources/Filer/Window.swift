@@ -258,7 +258,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
     @objc func toggleFit(_ sender: Any?) { model.fit.toggle() }
     @objc func toggleNames(_ sender: Any?) { model.showNames.toggle() }
-    @objc func toggleGrouping(_ sender: Any?) { model.grouping.toggle() }
+    @objc func toggleGrouping(_ sender: Any?) {
+        UserDefaults.standard.set(!model.grouping, forKey: FileSets.key)
+    }
     @objc func toggleHidden(_ sender: Any?) { model.showHidden.toggle() }
 
     @objc func sortBy(_ sender: NSMenuItem) {

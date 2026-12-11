@@ -139,6 +139,10 @@ enum SelfTest {
             !$0.path.contains("filer-selftest-")
         }
         let savedTabs = UserDefaults.standard.object(forKey: "openTabs")
+        // The RAW+JPEG checks below need file sets, which start off.
+        let savedGrouping = UserDefaults.standard.object(forKey: FileSets.key)
+        UserDefaults.standard.set(true, forKey: FileSets.key)
+        defer { UserDefaults.standard.set(savedGrouping, forKey: FileSets.key) }
         Places.shared.setQuickMove([slot])
         defer {
             Places.shared.setQuickMove(savedSlots)

@@ -14,8 +14,9 @@ Applications.
 
 ## Highlights
 
-- **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
-  and every action moves, copies or trashes the whole set.
+- **File sets.** Turn on View › Group File Sets and RAW+JPEG pairs, Live
+  Photos and sidecars show as one tile, and every action moves, copies or
+  trashes the whole set.
 - **Quick Move.** 1–9 move the selection to a numbered folder and select
   the next item, for culling without dragging.
 - **Cut and paste.** ⌘X then ⌘V moves files, across tabs and windows.
@@ -142,6 +143,9 @@ of the selected set](docs/screenshots/file-sets.png)
 `RAW+JPG` badge, and the side panel lists both. `Mia Wallace` adds an XMP
 sidecar (`RAW+JPG +XMP`) and `Five Dollar Shake` is a Live Photo (`LIVE`).
 Moving, copying, renaming or trashing the tile takes every file with it.
+Pairing is off until you turn on View › Group File Sets (or the setting
+in Settings › General); the choice covers every window and is
+remembered.
 
 ## Requirements
 
@@ -260,8 +264,9 @@ keep their defaults, and folders missing on this Mac are left out.
 - **File sets.** Same folder + same base name → one tile showing the
   JPEG/HEIC, with a badge (`RAW+JPG`, `LIVE`, `+XMP`). Move, copy, cut,
   paste, drag, trash, rename and Quick Move carry every member; Keep Both
-  numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`). View › Group File
-  Sets off shows members separately.
+  numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`). Off by default:
+  View › Group File Sets (or Settings) turns it on for every window, and
+  Filer remembers it.
 - **Data safety.** Trash, never silent delete. Name conflicts are settled
   before anything moves (Keep Both / Replace / Skip, apply to all); Replace
   sends the old item to the Trash. Copies never overwrite. A cross-volume
