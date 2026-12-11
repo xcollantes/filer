@@ -25,6 +25,8 @@ Applications.
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box.
+- **Quick Open.** ⌘P fuzzy-finds any file or folder below the current
+  folder by name, ranked like VS Code's Quick Open.
 - **Safe by default.** Name clashes are settled before anything moves,
   Replace sends the old item to the Trash, and ⌘Z undoes any file
   operation from any window. File keys only act on the grid or list, so
@@ -47,6 +49,7 @@ Applications.
 | Keep a replaced item in the Trash                 |   ✅   | ❌                      |
 | Paste copied image data as a file                 |   ✅   | ❌                      |
 | Search commands, settings and files in one box    |   ✅   | ❌ Help menu, Spotlight |
+| Fuzzy-find a file or folder by name (⌘P)          |   ✅   | ❌ substring only (⌘F)  |
 | Rebind every shortcut, grid keys included         |   ✅   | ❌ menu items only      |
 | Blur every thumbnail and preview (⇧⌘B)            |   ✅   | ❌                      |
 
@@ -59,6 +62,14 @@ Applications.
 
 ⌘K opens one box for every menu command (with its shortcut), every
 setting, and files and folders from Spotlight.
+
+⌘P opens the same box for files and folders alone: everything below the
+current folder (hidden files and package contents aside), matched
+fuzzily so `phto` finds `photo.jpg`, and ranked like VS Code's Quick
+Open. A name that starts with what you type comes first, then names that
+contain its letters in order, then paths; matched letters show in bold.
+Spaces split the query into pieces that must all match, and a `/` matches
+against the path.
 
 ### Quick Move and folder tiles
 
@@ -231,6 +242,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘[ / ⌘] / ⌘↑             | Back / forward / enclosing folder                |
 | ⇧⌘G                      | Go to Folder (Tab completes the path)            |
 | ⌘K / click title icon    | Power Menu: commands, settings, files, folders   |
+| ⌘P                       | Quick Open: files and folders below this folder  |
 | ⌃⌘T                      | Add folder to the sidebar                        |
 | ⌘T / ⌘N                  | New tab / new window                             |
 | ⌘-click / ⌘-double-click | Sidebar / folder: open in a new tab              |
@@ -310,6 +322,7 @@ Sources/Filer/
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
   PowerMenu.swift       ⌘K search over commands, settings and files
+  QuickOpen.swift       ⌘P fuzzy file and folder search
   SettingsFile.swift    settings export / import
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
