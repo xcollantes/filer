@@ -10,7 +10,7 @@ nonisolated struct SettingsFile: Codable, Equatable {
     /// Plain settings that travel. Add a new setting's key here.
     static let keys = ["imageEditor", "videoEditor", "terminalApp",
                        "newWindowFolder", "blurImages", "blurOnLaunch",
-                       "stripOnDrag"]
+                       "stripOnDrag", "homePage"]
 
     var app = "Filer"
     var version = Self.version
