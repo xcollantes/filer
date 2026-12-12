@@ -24,7 +24,8 @@ Applications.
 - **Side panel.** A large preview beside the grid: it plays video with
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
-  settings, and files and folders (Spotlight) from one box.
+  settings, and files and folders (Spotlight) from one box, and changes
+  settings in place.
 - **Home Page.** Go › Home Page shows the Filer logo embossed on gray,
   and Settings can open every new window there.
 - **Safe by default.** Name clashes are settled before anything moves,
@@ -60,7 +61,9 @@ Applications.
   alt="Power Menu: a search box above menu commands with their shortcuts">
 
 ⌘K opens one box for every menu command (with its shortcut), every
-setting, and files and folders from Spotlight.
+setting, and files and folders from Spotlight. Settings change right
+there: on/off settings flip in place (the checkmark shows their state),
+and the editor, terminal and new-window folder rows open a chooser.
 
 ### Quick Move and folder tiles
 
@@ -318,7 +321,8 @@ Sources/Filer/
   Metadata.swift        info rows, photo + sidecar metadata read/write
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
-  PowerMenu.swift       ⌘K search over commands, settings and files
+  PowerMenu.swift       ⌘K search over commands, settings and files;
+                        sets settings in place
   SettingsFile.swift    settings export / import
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite

@@ -1,13 +1,19 @@
 import AppKit
 import SwiftUI
 
-/// One row of the power menu: a menu command, a settings page, or a
-/// file or folder.
+/// One row of the power menu: a menu command, a setting, or a file or
+/// folder.
 struct PowerItem: Identifiable {
-    enum Action { case menu(NSMenuItem), settings(String), file(URL) }
+    enum Action {
+        case menu(NSMenuItem), settings(String), file(URL)
+        /// Flips an on/off setting (a UserDefaults key).
+        case toggle(String)
+        /// Picks an app (or, with `app` false, a folder) for a setting.
+        case choose(String, app: Bool)
+    }
     let id: String
     let title: String
-    let detail: String
+    var detail: String
     var shortcut = ""
     var checked = false
     let action: Action
@@ -26,25 +32,43 @@ struct PowerItem: Identifiable {
     @ObservationIgnored private weak var browser: BrowserWindowController?
     @ObservationIgnored fileprivate weak var panel: NSPanel?
 
-    static let settings = [
-        ("Image Editor", "General"), ("Video Editor", "General"),
-        ("Terminal", "General"),
-        ("Folder New Windows Open", "General"),
-        ("New Windows Open on the Home Page", "General"),
-        ("Blur Images and Videos", "General"),
-        ("Strip Metadata When Dragging", "General"),
-        ("Keyboard Shortcuts", "Shortcuts"),
+    /// Settings set right here; Keyboard Shortcuts opens its tab.
+    static let settings: [(String, PowerItem.Action)] = [
+        ("Image Editor", .choose("imageEditor", app: true)),
+        ("Video Editor", .choose("videoEditor", app: true)),
+        ("Terminal", .choose(Terminal.key, app: true)),
+        ("Folder New Windows Open", .choose("newWindowFolder", app: false)),
+        ("New Windows Open on the Home Page", .toggle(HomeView.key)),
+        ("Blur Images and Videos", .toggle(Blur.key)),
+        ("Turn Blur On When Filer Opens", .toggle(Blur.onLaunchKey)),
+        ("Strip Metadata When Dragging", .toggle(DragOut.key)),
+        ("Keyboard Shortcuts", .settings("Shortcuts")),
     ]
+
+    /// The settings rows: toggles carry their state, choices their value.
+    static func settingItems(_ d: UserDefaults = .standard) -> [PowerItem] {
+        settings.map { title, action in
+            var item = PowerItem(id: "settings/" + title, title: title,
+                                 detail: "Settings", action: action)
+            switch action {
+            case .toggle(let key): item.checked = d.bool(forKey: key)
+            case .choose(let key, _):
+                if let path = d.string(forKey: key), !path.isEmpty {
+                    item.detail += " · "
+                        + FileManager.default.displayName(atPath: path)
+                }
+            default: break
+            }
+            return item
+        }
+    }
 
     init(browser: BrowserWindowController) {
         self.browser = browser
         // Validate now, while the browser window is still key, so
         // disabled commands drop out and toggles show their state.
         commands = Self.commands(in: NSApp.mainMenu ?? NSMenu())
-            + Self.settings.map {
-                PowerItem(id: "settings/" + $0.0, title: $0.0,
-                          detail: "Settings", action: .settings($0.1))
-            }
+            + Self.settingItems()
         query.searchScopes = [NSMetadataQueryUserHomeScope,
                               browser.model.folder]
         query.sortDescriptors = [NSSortDescriptor(
@@ -150,6 +174,13 @@ struct PowerItem: Identifiable {
         case .settings(let tab):
             UserDefaults.standard.set(tab, forKey: "settingsTab")
             AppDelegate.shared.showSettings(nil)
+        case .toggle(let key):
+            let d = UserDefaults.standard
+            d.set(!d.bool(forKey: key), forKey: key)
+        case .choose(let key, let app):
+            if let url = SettingsView.pick(app: app) {
+                UserDefaults.standard.set(url.path, forKey: key)
+            }
         case .file(let url):
             if url.isFolder {
                 browser.navigate(url)
@@ -285,7 +316,7 @@ struct PowerMenuView: View {
         case .file(let url):
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable()
-        case .settings: Image(systemName: "gearshape")
+        case .settings, .toggle, .choose: Image(systemName: "gearshape")
         case .menu: Image(systemName: "command")
         }
     }

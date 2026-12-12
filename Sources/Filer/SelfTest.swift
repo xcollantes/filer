@@ -373,6 +373,24 @@ enum SelfTest {
         check(!panel.isVisible && c.model.viewMode == .list,
               "↩ runs the command and closes the menu")
         c.model.viewMode = .grid
+        // A settings row flips the setting itself; Settings stays shut.
+        let strip = DragOut.isOn
+        shortcut(40, .maskCommand)
+        try await wait()
+        if let (_, menu) = open() {
+            menu.text = "strip metadata"
+            let i = menu.results.firstIndex { $0.id.hasPrefix("settings/") }
+            check(i.map { menu.results[$0].checked == strip } == true,
+                  "power menu shows a setting's state")
+            menu.run(i)
+            try await wait()
+        }
+        check(DragOut.isOn != strip && !NSApp.windows.contains {
+            $0.isVisible && $0.title == "Filer Settings" },
+              "power menu flips a setting in place")
+        UserDefaults.standard.set(strip, forKey: DragOut.key)
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
         shortcut(40, .maskCommand)
         try await wait()
         open()?.0.cancelOperation(nil)
