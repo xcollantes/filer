@@ -15,7 +15,8 @@ Applications.
 ## Highlights
 
 - **File sets.** RAW+JPEG pairs, Live Photos and sidecars show as one tile,
-  and every action moves, copies or trashes the whole set.
+  marked with a stack icon, and every action moves, copies or trashes the
+  whole set.
 - **Quick Move.** 1–9 move the selection to a numbered folder and select
   the next item, for culling without dragging.
 - **Cut and paste.** ⌘X then ⌘V moves files, across tabs and windows.
@@ -277,10 +278,10 @@ keep their defaults, and folders missing on this Mac are left out.
 ## How it behaves
 
 - **File sets.** Same folder + same base name → one tile showing the
-  JPEG/HEIC, with a badge (`RAW+JPG`, `LIVE`, `+XMP`). Move, copy, cut,
-  paste, drag, trash, rename and Quick Move carry every member; Keep Both
-  numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`). View › Group File
-  Sets off shows members separately.
+  JPEG/HEIC, with a stack icon and a badge (`RAW+JPG`, `LIVE`, `+XMP`).
+  Move, copy, cut, paste, drag, trash, rename and Quick Move carry every
+  member; Keep Both numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`).
+  View › Group File Sets off shows members separately.
 - **Data safety.** Trash, never silent delete. Name conflicts are settled
   before anything moves (Keep Both / Replace / Skip, apply to all); Replace
   sends the old item to the Trash. Copies never overwrite. A cross-volume
