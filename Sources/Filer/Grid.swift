@@ -249,6 +249,27 @@ final class TileItem: NSCollectionViewItem {
         return f
     }
 
+    /// A file set's badge: a stack symbol, then "RAW+JPG", "LIVE"….
+    private static func setBadge(_ text: String) -> NSAttributedString {
+        let out = NSMutableAttributedString(string: " ")
+        let look = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            .applying(.init(paletteColors: [.white]))
+        if let stack = NSImage(systemSymbolName: "square.stack.fill",
+                               accessibilityDescription: "File set")?
+            .withSymbolConfiguration(look)
+        {
+            let icon = NSTextAttachment()
+            icon.image = stack
+            out.append(NSAttributedString(attachment: icon))
+        }
+        out.append(NSAttributedString(string: " \(text) "))
+        out.addAttributes([
+            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ], range: NSRange(location: 0, length: out.length))
+        return out
+    }
+
     override func loadView() {
         let v = TileView()
         v.item = self
@@ -285,7 +306,8 @@ final class TileItem: NSCollectionViewItem {
         labelHeight = names ? 20 : 0
         name.isHidden = !names
         if !name.isEditable { name.stringValue = entry.item.name }
-        badge.stringValue = entry.badge.map { " \($0) " } ?? ""
+        badge.attributedStringValue = entry.badge.map(Self.setBadge)
+            ?? NSAttributedString()
         badge.isHidden = entry.badge == nil
         thumb.layer?.contentsGravity = fit ? .resizeAspect : .resizeAspectFill
         Blur.apply(thumb, media: Blur.applies(to: entry.item))

@@ -68,6 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           [.command, .control]),
         m("File", "Add to Quick Move", "addToQuickMove:"),
         m("File", "-"),
+        // Tags index Convert.formats.
+        m("File", "Convert to JPEG", "convertImage:", tag: 0),
+        m("File", "Convert to PNG", "convertImage:", tag: 1),
+        m("File", "Convert to HEIC", "convertImage:", tag: 2),
+        m("File", "Convert to TIFF", "convertImage:", tag: 3),
+        m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,
           [.command, .option]),
@@ -133,9 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Go", "iCloud Drive", "goPlace:", "i", [.command, .shift], tag: 5),
         m("Go", "Applications", "goPlace:", "a", [.command, .shift], tag: 6),
         m("Go", "Utilities", "goPlace:", "u", [.command, .shift], tag: 7),
+        m("Go", "Home Page", "showHomePage:"),
         m("Go", "-"),
         m("Go", "Go to Folder…", "goToFolder:", "g", [.command, .shift]),
         m("Go", "Power Menu…", "showPowerMenu:", "k"),
+        m("Go", "Quick Open…", "showQuickOpen:", "p"),
 
         m("Window", "Minimize", "performMiniaturize:", "m"),
         m("Window", "Zoom", "performZoom:"),
@@ -270,6 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func newWindow(_ sender: Any?) {
         let c = makeController(folder: newWindowFolder)
+        c.model.home = UserDefaults.standard.bool(forKey: HomeView.key)
         if let key = NSApp.keyWindow {
             c.window?.setFrameTopLeftPoint(
                 key.cascadeTopLeft(from: NSPoint(x: key.frame.minX,
@@ -366,6 +375,7 @@ struct SettingsView: View {
     @AppStorage("imageEditor") private var imageEditor = ""
     @AppStorage("videoEditor") private var videoEditor = ""
     @AppStorage("newWindowFolder") private var newWindowFolder = ""
+    @AppStorage(HomeView.key) private var homePage = false
     @AppStorage(Terminal.key) private var terminal = ""
     @AppStorage(Blur.key) private var blur = false
     @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
@@ -383,6 +393,8 @@ struct SettingsView: View {
                     choose("Terminal (⌥⌘T)", $terminal, app: true,
                            none: "Terminal")
                     choose("New windows open", $newWindowFolder, app: false)
+                    Toggle("New windows open on the Home Page",
+                           isOn: $homePage)
                     Toggle("Blur all images and videos", isOn: $blur)
                     Toggle("Turn blur on when Filer opens",
                            isOn: $blurOnLaunch)
@@ -398,7 +410,7 @@ struct SettingsView: View {
                 .formStyle(.grouped)
                 // A grouped Form scrolls, so it has no height of its own:
                 // without one the window opens too short to show it.
-                .frame(width: 520, height: 400)
+                .frame(width: 520, height: 440)
             }
             Tab("Shortcuts", systemImage: "keyboard", value: "Shortcuts") {
                 ShortcutsView()
@@ -417,20 +429,24 @@ struct SettingsView: View {
                         atPath: value.wrappedValue))
                     .foregroundStyle(.secondary)
                 Button("Choose…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = !app
-                    panel.canChooseFiles = app
-                    if app {
-                        panel.allowedContentTypes = [.application]
-                        panel.directoryURL = URL(
-                            fileURLWithPath: "/Applications")
-                    }
-                    if panel.runModal() == .OK, let url = panel.url {
+                    if let url = Self.pick(app: app) {
                         value.wrappedValue = url.path
                     }
                 }
             }
         }
+    }
+
+    /// Asks for an app, or a folder when `app` is false.
+    static func pick(app: Bool) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = !app
+        panel.canChooseFiles = app
+        if app {
+            panel.allowedContentTypes = [.application]
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 
