@@ -380,6 +380,7 @@ struct SettingsView: View {
     @AppStorage(Blur.key) private var blur = false
     @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
     @AppStorage(DragOut.key) private var strip = true
+    @AppStorage(FileSets.key) private var grouping = false
     /// Set by the power menu to open a given tab.
     @AppStorage("settingsTab") private var tab = "General"
 
@@ -399,6 +400,8 @@ struct SettingsView: View {
                            isOn: $blurOnLaunch)
                     Toggle("Strip metadata from photos dragged out",
                            isOn: $strip)
+                    Toggle("Group RAW+JPEG, Live Photos and sidecars",
+                           isOn: $grouping)
                     LabeledContent("Settings file") {
                         Button("Export…") { SettingsTransfer.export() }
                         Button("Import…") { SettingsTransfer.importFile() }
