@@ -1,5 +1,6 @@
 import AppKit
 import Quartz
+import SwiftUI
 
 /// Hosts the grid or list plus the status bar. Every file command lives
 /// here and is enabled only while the grid/list itself is first
@@ -42,8 +43,10 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         container.setContentHuggingPriority(.defaultLow, for: .vertical)
         view = stack
         view.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
-        track({ [weak self] in _ = self?.model.viewMode },
-              then: { [weak self] in self?.showBrowser() })
+        track({ [weak self] in
+            _ = self?.model.viewMode
+            _ = self?.model.home
+        }, then: { [weak self] in self?.showBrowser() })
         track({ [weak self] in _ = self?.model.version },
               then: { [weak self] in self?.entriesChanged() })
         track { [weak self] in self?.updateStatus() }
@@ -57,6 +60,15 @@ final class ContentController: NSViewController, NSMenuItemValidation {
     private func showBrowser() {
         let b = browser
         container.subviews.forEach { $0.removeFromSuperview() }
+        if model.home {
+            let page = NSHostingView(rootView: HomeView())
+            page.frame = container.bounds
+            page.autoresizingMask = [.width, .height]
+            container.addSubview(page)
+            // File commands need the grid or list as first responder.
+            view.window?.makeFirstResponder(nil)
+            return
+        }
         b.scrollView.frame = container.bounds
         b.scrollView.autoresizingMask = [.width, .height]
         container.addSubview(b.scrollView)
@@ -81,7 +93,11 @@ final class ContentController: NSViewController, NSMenuItemValidation {
 
     private func updateStatus() {
         slider.doubleValue = model.tileSize
-        slider.isHidden = model.viewMode != .grid
+        slider.isHidden = model.viewMode != .grid || model.home
+        if model.home {
+            status.stringValue = ""
+            return
+        }
         if let error = model.error {
             status.stringValue = error
             return
@@ -485,6 +501,28 @@ extension ContentController: QLPreviewPanelDataSource, QLPreviewPanelDelegate
             browser.focusView.keyDown(with: event)
             return true
         }
+    }
+}
+
+/// The Home Page (Go › Home Page, and new windows when Settings says
+/// so): the app icon embossed on plain gray.
+struct HomeView: View {
+    static let key = "homePage"
+
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 280, height: 280)
+            .grayscale(1)
+            .contrast(0.6)
+            .opacity(0.45)
+            // Lit from the top left: a highlight above, a shade below.
+            .shadow(color: .white.opacity(0.5), radius: 0.5, x: -1.5, y: -1.5)
+            .shadow(color: .black.opacity(0.35), radius: 1, x: 1.5, y: 1.5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(white: 0.55))
+            .accessibilityLabel("Filer Home Page")
     }
 }
 

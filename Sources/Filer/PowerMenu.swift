@@ -38,6 +38,7 @@ struct PowerItem: Identifiable {
         ("Video Editor", .choose("videoEditor", app: true)),
         ("Terminal", .choose(Terminal.key, app: true)),
         ("Folder New Windows Open", .choose("newWindowFolder", app: false)),
+        ("New Windows Open on the Home Page", .toggle(HomeView.key)),
         ("Blur Images and Videos", .toggle(Blur.key)),
         ("Turn Blur On When Filer Opens", .toggle(Blur.onLaunchKey)),
         ("Strip Metadata When Dragging", .toggle(DragOut.key)),
