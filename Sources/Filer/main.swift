@@ -68,6 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           [.command, .control]),
         m("File", "Add to Quick Move", "addToQuickMove:"),
         m("File", "-"),
+        // Tags index Convert.formats.
+        m("File", "Convert to JPEG", "convertImage:", tag: 0),
+        m("File", "Convert to PNG", "convertImage:", tag: 1),
+        m("File", "Convert to HEIC", "convertImage:", tag: 2),
+        m("File", "Convert to TIFF", "convertImage:", tag: 3),
+        m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,
           [.command, .option]),
