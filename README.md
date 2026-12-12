@@ -24,9 +24,12 @@ Applications.
 - **Side panel.** A large preview beside the grid: it plays video with
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
-  settings, and files and folders (Spotlight) from one box.
+  settings, and files and folders (Spotlight) from one box, and changes
+  settings in place.
 - **Quick Open.** ⌘P fuzzy-finds any file or folder below the current
   folder by name, ranked like VS Code's Quick Open.
+- **Home Page.** Go › Home Page shows the Filer logo embossed on gray,
+  and Settings can open every new window there.
 - **Safe by default.** Name clashes are settled before anything moves,
   Replace sends the old item to the Trash, and ⌘Z undoes any file
   operation from any window. File keys only act on the grid or list, so
@@ -61,7 +64,9 @@ Applications.
   alt="Power Menu: a search box above menu commands with their shortcuts">
 
 ⌘K opens one box for every menu command (with its shortcut), every
-setting, and files and folders from Spotlight.
+setting, and files and folders from Spotlight. Settings change right
+there: on/off settings flip in place (the checkmark shows their state),
+and the editor, terminal and new-window folder rows open a chooser.
 
 ⌘P opens the same box for files and folders alone: everything below the
 current folder (hidden files and package contents aside), matched
@@ -298,6 +303,12 @@ keep their defaults, and folders missing on this Mac are left out.
   behind. RAW, video and other files are dragged as originals. A drop
   back into Filer moves or copies the originals; a drop on Finder gets
   the copy, so turn the setting off to drag originals there.
+- **Home Page.** Go › Home Page swaps the files for the Filer logo,
+  embossed on gray. The sidebar and toolbar stay, nothing is selected (so
+  file commands are off), and opening any folder from the sidebar, the Go
+  menu or ⌘K brings the files back. Settings › New windows open on the
+  Home Page starts every new window and ⌘T tab there; restored tabs still
+  open their folders.
 - **Quick Move.** Drop folders into the sidebar's Quick Move section
   (or File › Add to Quick Move), reorder by dragging, remove with a
   right-click.
@@ -309,7 +320,8 @@ Sources/Filer/
   main.swift            app delegate, menu table, tabs restore, Settings
   Window.swift          window controller, split view, toolbar, Go/View
   Model.swift           FileItem, Entry + file sets, BrowserModel, FSEvents
-  Content.swift         file commands + validation, Quick Look, rename
+  Content.swift         file commands + validation, Quick Look, rename,
+                        Home Page
   Grid.swift            fill-width layout, thumbnails, tile, grid view
   GridController.swift  grid data source, drag & drop, inline rename
   List.swift            NSOutlineView list
@@ -321,7 +333,8 @@ Sources/Filer/
   Metadata.swift        info rows, photo + sidecar metadata read/write
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
-  PowerMenu.swift       ⌘K search over commands, settings and files
+  PowerMenu.swift       ⌘K search over commands, settings and files;
+                        sets settings in place
   QuickOpen.swift       ⌘P fuzzy file and folder search
   SettingsFile.swift    settings export / import
   SelfTest.swift        debug-only seam self-test

@@ -276,6 +276,7 @@ enum SelfTest {
         window.makeKeyAndOrderFront(nil)
         try await wait()
 
+        try await homePage(c, dir)
         try await settingsWindow()
         try await powerMenu(c)
         try await quickOpen(c)
@@ -301,6 +302,30 @@ enum SelfTest {
                               slot: slot)
         try await sidebarClick(c, slot: slot)
         print("Window frame:", window.frame)
+    }
+
+    /// Go › Home Page shows the embossed logo and turns file commands
+    /// off; opening a folder brings the files back.
+    private static func homePage(_ c: BrowserWindowController, _ dir: URL)
+        async throws
+    {
+        func shows(_ v: NSView) -> Bool {
+            v is NSHostingView<HomeView> || v.subviews.contains(where: shows)
+        }
+        let home = #selector(BrowserWindowController.showHomePage(_:))
+        NSApp.sendAction(home, to: chainTarget(home), from: nil)
+        try await wait()
+        let trash = NSMenuItem(
+            title: "", action: #selector(ContentController.moveToTrash(_:)),
+            keyEquivalent: "")
+        check(shows(c.content.view) && window.title == "Filer"
+              && !c.content.validateMenuItem(trash),
+              "Go › Home Page shows the logo with file commands off")
+        c.navigate(dir)
+        try await wait()
+        check(!shows(c.content.view)
+              && window.firstResponder === c.content.browser.focusView,
+              "opening a folder leaves the Home Page")
     }
 
     /// Settings opens on General with its rows showing.
@@ -349,6 +374,24 @@ enum SelfTest {
         check(!panel.isVisible && c.model.viewMode == .list,
               "↩ runs the command and closes the menu")
         c.model.viewMode = .grid
+        // A settings row flips the setting itself; Settings stays shut.
+        let strip = DragOut.isOn
+        shortcut(40, .maskCommand)
+        try await wait()
+        if let (_, menu) = open() {
+            menu.text = "strip metadata"
+            let i = menu.results.firstIndex { $0.id.hasPrefix("settings/") }
+            check(i.map { menu.results[$0].checked == strip } == true,
+                  "power menu shows a setting's state")
+            menu.run(i)
+            try await wait()
+        }
+        check(DragOut.isOn != strip && !NSApp.windows.contains {
+            $0.isVisible && $0.title == "Filer Settings" },
+              "power menu flips a setting in place")
+        UserDefaults.standard.set(strip, forKey: DragOut.key)
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
         shortcut(40, .maskCommand)
         try await wait()
         open()?.0.cancelOperation(nil)

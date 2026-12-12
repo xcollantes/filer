@@ -119,8 +119,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     private func folderChanged() {
         guard let window else { return }
         let url = model.folder
-        window.title = FileManager.default.displayName(atPath: url.path)
-        window.representedURL = url
+        window.title = model.home ? "Filer"
+            : FileManager.default.displayName(atPath: url.path)
+        window.representedURL = model.home ? nil : url
         titleLabel?.stringValue = window.title
         viewGroup?.selectedIndex = model.viewMode.rawValue
         kindGroup?.selectedIndex = model.kind.rawValue
@@ -145,10 +146,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         AppDelegate.shared.closed(self)
     }
 
-    override func newWindowForTab(_ sender: Any?) { openTab(model.folder) }
+    override func newWindowForTab(_ sender: Any?) {
+        openTab(model.folder,
+                home: UserDefaults.standard.bool(forKey: HomeView.key))
+    }
 
-    func openTab(_ url: URL) {
+    func openTab(_ url: URL, home: Bool = false) {
         let c = AppDelegate.shared.makeController(folder: url)
+        c.model.home = home
         window?.addTabbedWindow(c.window!, ordered: .above)
         c.window?.makeKeyAndOrderFront(nil)
     }
@@ -179,6 +184,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     @objc func showQuickOpen(_ sender: Any?) {
         PowerMenu.show(over: self, quickOpen: true)
     }
+    @objc func showHomePage(_ sender: Any?) { model.home = true }
 
     @objc func goToFolder(_ sender: Any?) {
         guard let window else { return }
