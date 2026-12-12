@@ -137,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Go", "-"),
         m("Go", "Go to Folder…", "goToFolder:", "g", [.command, .shift]),
         m("Go", "Power Menu…", "showPowerMenu:", "k"),
+        m("Go", "Quick Open…", "showQuickOpen:", "p"),
 
         m("Window", "Minimize", "performMiniaturize:", "m"),
         m("Window", "Zoom", "performZoom:"),

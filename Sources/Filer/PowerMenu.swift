@@ -16,15 +16,24 @@ struct PowerItem: Identifiable {
     var detail: String
     var shortcut = ""
     var checked = false
+    /// Matched UTF-16 offsets in `title`, shown in bold (⌘P).
+    var marks: [Int] = []
     let action: Action
 }
 
 /// ⌘K: search the menus (with their shortcuts), settings, and files and
 /// folders (Spotlight, in the home folder and the current folder).
+/// ⌘P: fuzzy search of everything under the current folder.
 @Observable final class PowerMenu {
     var text = "" { didSet { search() } }
     var index = 0
     private(set) var results: [PowerItem] = []
+    let prompt: String
+    @ObservationIgnored private let quickOpen: Bool
+    @ObservationIgnored private let root: URL
+    @ObservationIgnored private var tree: [QuickOpen.Item] = []
+    @ObservationIgnored private var scan: Task<Void, Never>?
+    @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var commands: [PowerItem] = []
     @ObservationIgnored private var files: [PowerItem] = []
     @ObservationIgnored private let query = NSMetadataQuery()
@@ -63,8 +72,22 @@ struct PowerItem: Identifiable {
         }
     }
 
-    init(browser: BrowserWindowController) {
+    init(browser: BrowserWindowController, quickOpen: Bool = false) {
         self.browser = browser
+        self.quickOpen = quickOpen
+        root = browser.model.folder
+        prompt = quickOpen ? "Search files and folders in "
+            + FileManager.default.displayName(atPath: root.path)
+            : "Search commands, settings, files and folders"
+        if quickOpen {
+            scan = Task { [weak self, root] in
+                let found = await QuickOpen.scan(root)
+                guard let self else { return }
+                tree = found
+                search()
+            }
+            return
+        }
         // Validate now, while the browser window is still key, so
         // disabled commands drop out and toggles show their state.
         commands = Self.commands(in: NSApp.mainMenu ?? NSMenu())
@@ -86,6 +109,8 @@ struct PowerItem: Identifiable {
     }
 
     isolated deinit {
+        scan?.cancel()
+        task?.cancel()
         query.stop()
         observers.forEach(NotificationCenter.default.removeObserver)
     }
@@ -123,6 +148,10 @@ struct PowerItem: Identifiable {
 
     private func search() {
         index = 0
+        if quickOpen {
+            fuzzy()
+            return
+        }
         query.stop()
         files = []
         let q = text.trimmingCharacters(in: .whitespaces)
@@ -132,6 +161,26 @@ struct PowerItem: Identifiable {
             query.start()
         }
         update()
+    }
+
+    /// Scores the scanned tree off the main thread; a keystroke cancels
+    /// the previous search.
+    private func fuzzy() {
+        task?.cancel()
+        let (q, tree, root) = (text, tree, root)
+        task = Task { [weak self] in
+            let hits = await QuickOpen.search(q, in: tree)
+            guard !Task.isCancelled, let self else { return }
+            files = hits.map {
+                let folder = ($0.item.path as NSString)
+                    .deletingLastPathComponent
+                return PowerItem(
+                    id: "file/" + $0.item.path, title: $0.item.name,
+                    detail: folder, marks: $0.marks,
+                    action: .file(root.appendingPathComponent($0.item.path)))
+            }
+            update()
+        }
     }
 
     private func gathered() {
@@ -191,10 +240,12 @@ struct PowerItem: Identifiable {
         }
     }
 
-    /// Opens the power menu over `browser`'s window.
-    static func show(over browser: BrowserWindowController) {
+    /// Opens the power menu (or ⌘P's Quick Open) over `browser`'s window.
+    static func show(over browser: BrowserWindowController,
+                     quickOpen: Bool = false)
+    {
         guard let window = browser.window else { return }
-        let menu = PowerMenu(browser: browser)
+        let menu = PowerMenu(browser: browser, quickOpen: quickOpen)
         let panel = PowerPanel(
             contentRect: .zero,
             styleMask: [.titled, .fullSizeContentView],
@@ -255,8 +306,7 @@ struct PowerMenuView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Search commands, settings, files and folders",
-                      text: $menu.text)
+            TextField(menu.prompt, text: $menu.text)
                 .textFieldStyle(.plain)
                 .font(.title2)
                 .padding(14)
@@ -290,7 +340,7 @@ struct PowerMenuView: View {
         HStack(spacing: 10) {
             icon(item).frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).lineLimit(1)
+                Text(label(item)).lineLimit(1)
                 if !item.detail.isEmpty {
                     Text(item.detail).font(.caption).lineLimit(1)
                         .truncationMode(.head)
@@ -309,6 +359,23 @@ struct PowerMenuView: View {
         .foregroundStyle(selected ? .white : .primary)
         .background(selected ? Color.accentColor : .clear,
                     in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// The title with ⌘P's matched characters in bold.
+    private func label(_ item: PowerItem) -> AttributedString {
+        guard !item.marks.isEmpty else { return AttributedString(item.title) }
+        let marks = Set(item.marks)
+        var out = AttributedString()
+        var offset = 0
+        for c in item.title {
+            var piece = AttributedString(String(c))
+            if marks.contains(offset) {
+                piece.inlinePresentationIntent = .stronglyEmphasized
+            }
+            out.append(piece)
+            offset += c.utf16.count
+        }
+        return out
     }
 
     @ViewBuilder private func icon(_ item: PowerItem) -> some View {

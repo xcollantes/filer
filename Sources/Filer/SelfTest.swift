@@ -279,6 +279,7 @@ enum SelfTest {
         try await homePage(c, dir)
         try await settingsWindow()
         try await powerMenu(c)
+        try await quickOpen(c)
         if let keepers = c.model.entries.first(where: {
             $0.item.name == "Keepers" })
         {
@@ -396,6 +397,30 @@ enum SelfTest {
         open()?.0.cancelOperation(nil)
         try await wait()
         check(open() == nil, "Esc closes the power menu")
+        window.makeKeyAndOrderFront(nil)
+        try await wait()
+    }
+
+    /// ⌘P fuzzy-finds a file under the folder; ↩ selects it.
+    private static func quickOpen(_ c: BrowserWindowController) async throws
+    {
+        typealias Host = NSHostingController<PowerMenuView>
+        shortcut(35, .maskCommand)
+        try await wait(1)
+        let w = NSApp.windows.first {
+            $0.isVisible && $0.contentViewController is Host
+        }
+        guard let menu = (w?.contentViewController as? Host)?.rootView.menu
+        else { return check(false, "⌘P opens Quick Open") }
+        menu.text = "phto"
+        try await wait(1)
+        check(menu.results.first?.title == "photo.jpg",
+              "⌘P finds photo.jpg from \"phto\"")
+        menu.run()
+        try await wait(1)
+        check(w?.isVisible == false
+              && c.model.selectedEntries.first?.item.name == "photo.jpg",
+              "↩ in Quick Open selects the file")
         window.makeKeyAndOrderFront(nil)
         try await wait()
     }

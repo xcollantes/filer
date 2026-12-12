@@ -181,6 +181,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
 
     @objc func showPowerMenu(_ sender: Any?) { PowerMenu.show(over: self) }
+    @objc func showQuickOpen(_ sender: Any?) {
+        PowerMenu.show(over: self, quickOpen: true)
+    }
     @objc func showHomePage(_ sender: Any?) { model.home = true }
 
     @objc func goToFolder(_ sender: Any?) {
