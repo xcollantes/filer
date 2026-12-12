@@ -258,8 +258,9 @@ final class TileItem: NSCollectionViewItem {
                                accessibilityDescription: "File set")?
             .withSymbolConfiguration(look)
         {
-            out.append(NSAttributedString(
-                attachment: NSTextAttachment(image: stack)))
+            let icon = NSTextAttachment()
+            icon.image = stack
+            out.append(NSAttributedString(attachment: icon))
         }
         out.append(NSAttributedString(string: " \(text) "))
         out.addAttributes([
