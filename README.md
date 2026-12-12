@@ -26,7 +26,12 @@ Applications.
 - **Convert images.** File › Convert to JPEG, PNG, HEIC or TIFF writes an
   upright copy of each selected photo, RAW included, with its metadata.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
-  settings, and files and folders (Spotlight) from one box.
+  settings, and files and folders (Spotlight) from one box, and changes
+  settings in place.
+- **Quick Open.** ⌘P fuzzy-finds any file or folder below the current
+  folder by name, ranked like VS Code's Quick Open.
+- **Home Page.** Go › Home Page shows the Filer logo embossed on gray,
+  and Settings can open every new window there.
 - **Safe by default.** Name clashes are settled before anything moves,
   Replace sends the old item to the Trash, and ⌘Z undoes any file
   operation from any window. File keys only act on the grid or list, so
@@ -49,6 +54,7 @@ Applications.
 | Keep a replaced item in the Trash                 |   ✅   | ❌                      |
 | Paste copied image data as a file                 |   ✅   | ❌                      |
 | Search commands, settings and files in one box    |   ✅   | ❌ Help menu, Spotlight |
+| Fuzzy-find a file or folder by name (⌘P)          |   ✅   | ❌ substring only (⌘F)  |
 | Rebind every shortcut, grid keys included         |   ✅   | ❌ menu items only      |
 | Blur every thumbnail and preview (⇧⌘B)            |   ✅   | ❌                      |
 
@@ -60,7 +66,17 @@ Applications.
   alt="Power Menu: a search box above menu commands with their shortcuts">
 
 ⌘K opens one box for every menu command (with its shortcut), every
-setting, and files and folders from Spotlight.
+setting, and files and folders from Spotlight. Settings change right
+there: on/off settings flip in place (the checkmark shows their state),
+and the editor, terminal and new-window folder rows open a chooser.
+
+⌘P opens the same box for files and folders alone: everything below the
+current folder (hidden files and package contents aside), matched
+fuzzily so `phto` finds `photo.jpg`, and ranked like VS Code's Quick
+Open. A name that starts with what you type comes first, then names that
+contain its letters in order, then paths; matched letters show in bold.
+Spaces split the query into pieces that must all match, and a `/` matches
+against the path.
 
 ### Quick Move and folder tiles
 
@@ -233,6 +249,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘[ / ⌘] / ⌘↑             | Back / forward / enclosing folder                |
 | ⇧⌘G                      | Go to Folder (Tab completes the path)            |
 | ⌘K / click title icon    | Power Menu: commands, settings, files, folders   |
+| ⌘P                       | Quick Open: files and folders below this folder  |
 | ⌃⌘T                      | Add folder to the sidebar                        |
 | ⌘T / ⌘N                  | New tab / new window                             |
 | ⌘-click / ⌘-double-click | Sidebar / folder: open in a new tab              |
@@ -297,6 +314,12 @@ keep their defaults, and folders missing on this Mac are left out.
   GIF or multi-page TIFF gives its first frame. ⌘Z moves the copies to
   the Trash. With the same base name, a copy joins the original's file
   set.
+- **Home Page.** Go › Home Page swaps the files for the Filer logo,
+  embossed on gray. The sidebar and toolbar stay, nothing is selected (so
+  file commands are off), and opening any folder from the sidebar, the Go
+  menu or ⌘K brings the files back. Settings › New windows open on the
+  Home Page starts every new window and ⌘T tab there; restored tabs still
+  open their folders.
 - **Quick Move.** Drop folders into the sidebar's Quick Move section
   (or File › Add to Quick Move), reorder by dragging, remove with a
   right-click.
@@ -308,7 +331,8 @@ Sources/Filer/
   main.swift            app delegate, menu table, tabs restore, Settings
   Window.swift          window controller, split view, toolbar, Go/View
   Model.swift           FileItem, Entry + file sets, BrowserModel, FSEvents
-  Content.swift         file commands + validation, Quick Look, rename
+  Content.swift         file commands + validation, Quick Look, rename,
+                        Home Page
   Grid.swift            fill-width layout, thumbnails, tile, grid view
   GridController.swift  grid data source, drag & drop, inline rename
   List.swift            NSOutlineView list
@@ -321,7 +345,9 @@ Sources/Filer/
   Metadata.swift        info rows, photo + sidecar metadata read/write
   VideoMetadata.swift   MOV/MP4 metadata read/write
   Shortcuts.swift       rebindable shortcuts + Settings tab
-  PowerMenu.swift       ⌘K search over commands, settings and files
+  PowerMenu.swift       ⌘K search over commands, settings and files;
+                        sets settings in place
+  QuickOpen.swift       ⌘P fuzzy file and folder search
   SettingsFile.swift    settings export / import
   SelfTest.swift        debug-only seam self-test
 Tests/FilerTests/       Swift Testing suite
