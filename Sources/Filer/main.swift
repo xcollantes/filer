@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "Convert to PNG", "convertImage:", tag: 1),
         m("File", "Convert to HEIC", "convertImage:", tag: 2),
         m("File", "Convert to TIFF", "convertImage:", tag: 3),
+        m("File", "Add Watermark…", "addWatermark:"),
         m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,
