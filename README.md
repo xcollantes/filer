@@ -26,6 +26,8 @@ Applications.
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
 - **Convert images.** File › Convert to JPEG, PNG, HEIC or TIFF writes an
   upright copy of each selected photo, RAW included, with its metadata.
+- **Watermark photos.** File › Add Watermark… stamps white or black text,
+  or your logo, in the corner of a copy of each selected photo.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
@@ -54,6 +56,7 @@ Applications.
 | Settle name clashes before anything moves         |   ✅   | ❌ asks during a copy   |
 | Keep a replaced item in the Trash                 |   ✅   | ❌                      |
 | Paste copied image data as a file                 |   ✅   | ❌                      |
+| Watermark many photos at once                     |   ✅   | ❌                      |
 | Search commands, settings and files in one box    |   ✅   | ❌ Help menu, Spotlight |
 | Fuzzy-find a file or folder by name (⌘P)          |   ✅   | ❌ substring only (⌘F)  |
 | Rebind every shortcut, grid keys included         |   ✅   | ❌ menu items only      |
@@ -319,6 +322,14 @@ keep their defaults, and folders missing on this Mac are left out.
   GIF or multi-page TIFF gives its first frame. ⌘Z moves the copies to
   the Trash. With Group File Sets on, a copy with the same base name
   joins the original's file set.
+- **Watermark.** File › Add Watermark… (also in ⌘K) stamps white text,
+  black text or a logo image (a PNG with transparency works best) in the
+  bottom-right corner at 60% opacity, sized to the photo, and writes
+  `IMG_1 watermark.jpg` beside each selected image (`IMG_1 watermark
+  2.jpg` when taken); the original stays. JPEG, PNG, HEIC and TIFF keep
+  their format; RAW, GIF and the rest become JPEG. The copy is upright
+  and keeps EXIF, GPS, IPTC and XMP, like Convert. Filer remembers the
+  last text, choice and logo. ⌘Z moves the copies to the Trash.
 - **Home Page.** Go › Home Page swaps the files for the Filer logo,
   embossed on gray. The sidebar and toolbar stay, nothing is selected (so
   file commands are off), and opening any folder from the sidebar, the Go
@@ -345,6 +356,7 @@ Sources/Filer/
   Pasteboard.swift      cut/copy/paste decisions, drop rules, drag-out
                         metadata stripping
   Convert.swift         File › Convert to JPEG / PNG / HEIC / TIFF
+  Watermark.swift       File › Add Watermark: drawing the mark, sheet
   Sidebar.swift         Favorites, Quick Move, Locations
   Inspector.swift       side preview, player keys, metadata editor
   Metadata.swift        info rows, photo + sidecar metadata read/write

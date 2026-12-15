@@ -18,23 +18,26 @@ nonisolated enum Convert {
     /// "IMG_1 2.png" when taken) and returns the new file. RAW files are
     /// developed with ImageIO's defaults. The orientation is applied to
     /// the pixels, so every viewer shows it upright; EXIF, GPS, IPTC and
-    /// XMP come along. Never overwrites.
+    /// XMP come along. With a `mark`, it is drawn on and the name gains
+    /// " watermark" ("IMG_1 watermark.jpg"). Never overwrites.
     // shortcut: first frame only, 8-bit, drops HDR gain maps, and
-    // transparency turns dark in JPEG; flatten onto white if logos need it.
-    @concurrent static func image(_ url: URL, to type: UTType, ext: String)
-        async throws -> URL
+    // transparency turns dark in JPEG (a converted or watermarked PNG
+    // logo too); flatten onto white if logos need it.
+    @concurrent static func image(_ url: URL, to type: UTType, ext: String,
+                                  mark: Watermark? = nil) async throws -> URL
     {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil)
                 as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int,
               let h = props[kCGImagePropertyPixelHeight] as? Int,
-              let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+              let upright = CGImageSourceCreateThumbnailAtIndex(src, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: true,
                   kCGImageSourceThumbnailMaxPixelSize: max(w, h),
               ] as CFDictionary)
         else { throw CocoaError(.fileReadCorruptFile) }
+        let img = try mark?.draw(on: upright) ?? upright
         let meta = CGImageSourceCopyMetadataAtIndex(src, 0, nil)
             .flatMap(CGImageMetadataCreateMutableCopy)
             ?? CGImageMetadataCreateMutable()
@@ -60,7 +63,8 @@ nonisolated enum Convert {
         let taken = Set((try? FileManager.default
             .contentsOfDirectory(atPath: dir.path)) ?? [])
         let name = FileOps.uniqueNames(
-            [url.deletingPathExtension().lastPathComponent + "." + ext],
+            [url.deletingPathExtension().lastPathComponent
+                + (mark == nil ? "" : " watermark") + "." + ext],
             taken: taken)[0]
         let out = dir.appendingPathComponent(name)
         try FileOps.move(tmp, to: out)

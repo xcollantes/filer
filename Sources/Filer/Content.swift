@@ -203,6 +203,8 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         case #selector(convertImage(_:)):
             let type = Convert.formats[item.tag].type
             return sel.contains { Convert.can($0.item, to: type) }
+        case #selector(addWatermark(_:)):
+            return sel.contains { $0.item.isImage }
         default:
             return !sel.isEmpty
         }
@@ -348,21 +350,49 @@ final class ContentController: NSViewController, NSMenuItemValidation {
     @objc func convertImage(_ sender: NSMenuItem) {
         let (type, ext) = Convert.formats[sender.tag]
         let files = model.selectedEntries.map(\.item)
-            .filter { Convert.can($0, to: type) }.map(\.url)
-        let name = sender.title
+            .filter { Convert.can($0, to: type) }
+        runImageJob(files, verb: "Converting", name: sender.title) {
+            try await Convert.image($0.url, to: type, ext: ext)
+        }
+    }
+
+    /// Asks for a mark, then writes a watermarked copy of each selected
+    /// image (a set's shown file) beside it; ⌘Z trashes the copies.
+    @objc func addWatermark(_ sender: Any?) {
+        let files = model.selectedEntries.map(\.item).filter(\.isImage)
+        let sheet = NSHostingController(rootView: WatermarkSheet { _ in })
+        sheet.rootView = WatermarkSheet { [weak self, weak sheet] mark in
+            if let sheet { self?.dismiss(sheet) }
+            guard let mark else { return }
+            self?.runImageJob(files, verb: "Watermarking",
+                              name: "Add Watermark")
+            { item in
+                let (type, ext) = Watermark.format(for: item)
+                return try await Convert.image(item.url, to: type, ext: ext,
+                                               mark: mark)
+            }
+        }
+        presentAsSheet(sheet)
+    }
+
+    /// Runs `work` on each file as one job in the HUD; each returns the
+    /// file it made, and ⌘Z trashes them all.
+    private func runImageJob(
+        _ files: [FileItem], verb: String, name: String,
+        work: @escaping @Sendable (FileItem) async throws -> URL)
+    {
         Task {
-            let job = Job(title: "Converting \(files.count) image"
+            let job = Job(title: "\(verb) \(files.count) image"
                 + (files.count == 1 ? "" : "s"), total: Int64(files.count))
             Jobs.shared.running.append(job)
             defer { Jobs.shared.running.removeAll { $0 === job } }
             var changes: [Change] = []
             var failed: (any Error)?
-            for (i, url) in files.enumerated()
+            for (i, item) in files.enumerated()
                 where !job.progress.isCancelled
             {
                 do {
-                    changes.append(.created(
-                        try await Convert.image(url, to: type, ext: ext)))
+                    changes.append(.created(try await work(item)))
                 } catch {
                     failed = failed ?? error
                 }
