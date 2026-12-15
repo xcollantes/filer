@@ -92,7 +92,8 @@ struct Command: Identifiable, Hashable {
         .filter { $0.title != "-" && $0.action != nil }
         .map { menu($0) } + GridKey.allCases.map { $0.command }
 
-    static let groups = AppDelegate.menuOrder + [GridKey.group]
+    static let groups = AppDelegate.menuOrder + AppDelegate.submenus
+        + [GridKey.group]
 }
 
 /// Keys handled by the grid and list themselves (no menu item).

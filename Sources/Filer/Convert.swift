@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// File › Convert to JPEG / PNG / HEIC / TIFF: a copy beside the
+/// File › Image › Convert to JPEG / PNG / HEIC / TIFF: a copy beside the
 /// original, upright, with its metadata.
 nonisolated enum Convert {
     /// The Convert menu items' tags index this list.

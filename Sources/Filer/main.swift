@@ -68,12 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           [.command, .control]),
         m("File", "Add to Quick Move", "addToQuickMove:"),
         m("File", "-"),
-        // Tags index Convert.formats.
-        m("File", "Convert to JPEG", "convertImage:", tag: 0),
-        m("File", "Convert to PNG", "convertImage:", tag: 1),
-        m("File", "Convert to HEIC", "convertImage:", tag: 2),
-        m("File", "Convert to TIFF", "convertImage:", tag: 3),
-        m("File", "Add Watermark…", "addWatermark:"),
+        m("File", "Image"),
         m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,
@@ -82,6 +77,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "Reveal in Finder", "revealInFinder:"),
         m("File", "Show Package Contents", "showPackageContents:"),
         m("File", "Eject", "ejectVolume:", "e", [.command, .shift]),
+
+        // File › Image. Tags index Convert.formats.
+        m("Image", "Convert to JPEG", "convertImage:", tag: 0),
+        m("Image", "Convert to PNG", "convertImage:", tag: 1),
+        m("Image", "Convert to HEIC", "convertImage:", tag: 2),
+        m("Image", "Convert to TIFF", "convertImage:", tag: 3),
+        m("Image", "-"),
+        m("Image", "Add Watermark…", "addWatermark:"),
 
         m("Edit", "Undo", "undo:", "z"),
         m("Edit", "Redo", "redo:", "z", [.command, .shift]),
@@ -166,35 +169,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     static let menuOrder = ["Filer", "File", "Edit", "View", "Go",
                             "Quick Move", "Window"]
+    /// Menus that sit inside another, under an item of the same title.
+    static let submenus = ["Image"]
 
     static func buildMenu() -> NSMenu {
         let main = NSMenu()
         for name in menuOrder {
-            let menu = NSMenu(title: name)
+            let menu = fill(NSMenu(title: name))
             main.addItem(withTitle: name, action: nil, keyEquivalent: "")
                 .submenu = menu
-            for spec in menuTable where spec.menu == name {
-                if spec.title == "-" { menu.addItem(.separator()); continue }
-                let item = menu.addItem(withTitle: spec.title,
-                                        action: spec.action,
-                                        keyEquivalent: "")
-                if spec.action != nil {
-                    item.identifier = .init(Command.menu(spec).id)
-                }
-                item.tag = spec.tag
-                item.isHidden = spec.hidden
-                item.allowsKeyEquivalentWhenHidden = spec.hidden
-                if spec.title == "Services" {
-                    item.submenu = NSMenu()
-                    NSApp?.servicesMenu = item.submenu
-                } else if spec.title == "Open With" {
-                    item.submenu = openWithMenu()
-                }
-            }
             if name == "Window" { NSApp?.windowsMenu = menu }
         }
         Shortcuts.shared.apply(to: main)
         return main
+    }
+
+    /// Adds the items `menuTable` lists under `menu`'s title.
+    private static func fill(_ menu: NSMenu) -> NSMenu {
+        for spec in menuTable where spec.menu == menu.title {
+            if spec.title == "-" { menu.addItem(.separator()); continue }
+            let item = menu.addItem(withTitle: spec.title,
+                                    action: spec.action, keyEquivalent: "")
+            if spec.action != nil {
+                item.identifier = .init(Command.menu(spec).id)
+            }
+            item.tag = spec.tag
+            item.isHidden = spec.hidden
+            item.allowsKeyEquivalentWhenHidden = spec.hidden
+            if spec.title == "Services" {
+                item.submenu = NSMenu()
+                NSApp?.servicesMenu = item.submenu
+            } else if spec.title == "Open With" {
+                item.submenu = openWithMenu()
+            } else if submenus.contains(spec.title) {
+                item.submenu = fill(NSMenu(title: spec.title))
+            }
+        }
+        return menu
     }
 
     static func openWithMenu() -> NSMenu {
