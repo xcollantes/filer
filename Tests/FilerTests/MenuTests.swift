@@ -14,7 +14,7 @@ import AppKit
 }
 
 @Test func everyMenuItemSitsInAKnownMenu() {
-    let menus = Set(AppDelegate.menuOrder)
+    let menus = Set(AppDelegate.menuOrder + AppDelegate.submenus)
     #expect(AppDelegate.menuTable.allSatisfy { menus.contains($0.menu) })
 }
 

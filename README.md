@@ -24,10 +24,12 @@ Applications.
   tiles show up to four of the photos inside.
 - **Side panel.** A large preview beside the grid: it plays video with
   J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
-- **Convert images.** File › Convert to JPEG, PNG, HEIC or TIFF writes an
-  upright copy of each selected photo, RAW included, with its metadata.
-- **Watermark photos.** File › Add Watermark… stamps white or black text,
-  or your logo, in the corner of a copy of each selected photo.
+- **Convert images.** File › Image › Convert to JPEG, PNG, HEIC or TIFF
+  writes an upright copy of each selected photo, RAW included, with its
+  metadata.
+- **Watermark photos.** File › Image › Add Watermark… stamps white or
+  black text in four sizes, or your logo, in the corner of a copy of each
+  selected photo.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
@@ -313,8 +315,8 @@ keep their defaults, and folders missing on this Mac are left out.
   behind. RAW, video and other files are dragged as originals. A drop
   back into Filer moves or copies the originals; a drop on Finder gets
   the copy, so turn the setting off to drag originals there.
-- **Convert.** File › Convert to JPEG / PNG / HEIC / TIFF (also in ⌘K)
-  writes a copy beside each selected image under the same name with the
+- **Convert.** File › Image › Convert to JPEG / PNG / HEIC / TIFF (also in
+  ⌘K) writes a copy beside each selected image under the same name with the
   new extension (`IMG_1.png`, or `IMG_1 2.png` when taken); the original
   stays. The orientation is applied to the pixels, so the copy is upright
   everywhere, and EXIF, GPS, IPTC and XMP come along. JPEG and HEIC are
@@ -322,14 +324,15 @@ keep their defaults, and folders missing on this Mac are left out.
   GIF or multi-page TIFF gives its first frame. ⌘Z moves the copies to
   the Trash. With Group File Sets on, a copy with the same base name
   joins the original's file set.
-- **Watermark.** File › Add Watermark… (also in ⌘K) stamps white text,
-  black text or a logo image (a PNG with transparency works best) in the
-  bottom-right corner at 60% opacity, sized to the photo, and writes
-  `IMG_1 watermark.jpg` beside each selected image (`IMG_1 watermark
-  2.jpg` when taken); the original stays. JPEG, PNG, HEIC and TIFF keep
-  their format; RAW, GIF and the rest become JPEG. The copy is upright
-  and keeps EXIF, GPS, IPTC and XMP, like Convert. Filer remembers the
-  last text, choice and logo. ⌘Z moves the copies to the Trash.
+- **Watermark.** File › Image › Add Watermark… (also in ⌘K) stamps white
+  or black text (Small, Medium, Large or Extra Large) or a logo image (a
+  PNG with transparency works best) in the bottom-right corner at 60%
+  opacity, sized to the photo, and writes `IMG_1 watermark.jpg` beside
+  each selected image (`IMG_1 watermark 2.jpg` when taken); the original
+  stays. JPEG, PNG, HEIC and TIFF keep their format; RAW, GIF and the
+  rest become JPEG. The copy is upright and keeps EXIF, GPS, IPTC and
+  XMP, like Convert. Filer remembers the last text, size, choice and
+  logo. ⌘Z moves the copies to the Trash.
 - **Home Page.** Go › Home Page swaps the files for the Filer logo,
   embossed on gray. The sidebar and toolbar stay, nothing is selected (so
   file commands are off), and opening any folder from the sidebar, the Go

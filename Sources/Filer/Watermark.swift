@@ -4,11 +4,20 @@ import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// File › Add Watermark: white or black text, or a logo, in a photo's
-/// bottom-right corner. `Convert.image(_:to:ext:mark:)` writes the copy.
+/// File › Image › Add Watermark: white or black text, or a logo, in a
+/// photo's bottom-right corner. `Convert.image(_:to:ext:mark:)` writes
+/// the copy.
 nonisolated enum Watermark: Sendable, Equatable {
-    case text(String, white: Bool)
+    /// `size` is the text height as a share of the photo's short side.
+    case text(String, white: Bool, size: Double = Watermark.medium)
     case image(URL)
+
+    static let medium = 0.06
+    /// The sheet's Size choices.
+    static let sizes: [(name: String, size: Double)] = [
+        ("Small", 0.03), ("Medium", medium), ("Large", 0.1),
+        ("Extra Large", 0.15),
+    ]
 
     /// The photo's own format when Convert can write it (keeping its
     /// extension's spelling, such as `.JPG`), else JPEG: RAW, GIF…
@@ -42,8 +51,8 @@ nonisolated enum Watermark: Sendable, Equatable {
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
         ctx.setAlpha(0.6)
         switch self {
-        case let .text(text, white):
-            let size = max(side * 0.06, 16)
+        case let .text(text, white, share):
+            let size = max(side * share, 16)
             let font = CTFontCreateUIFontForLanguage(
                 .emphasizedSystem, size, nil)
                 ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
@@ -84,6 +93,7 @@ struct WatermarkSheet: View {
     @AppStorage("watermarkMode") private var mode = 0  // white, black, logo
     @AppStorage("watermarkText") private var text = ""
     @AppStorage("watermarkLogo") private var logo = ""  // a path
+    @AppStorage("watermarkSize") private var size = Watermark.medium
     let done: (Watermark?) -> Void
 
     private var mark: Watermark? {
@@ -91,7 +101,7 @@ struct WatermarkSheet: View {
             return logo.isEmpty ? nil : .image(URL(fileURLWithPath: logo))
         }
         let t = text.trimmingCharacters(in: .whitespaces)
-        return t.isEmpty ? nil : .text(t, white: mode == 0)
+        return t.isEmpty ? nil : .text(t, white: mode == 0, size: size)
     }
 
     var body: some View {
@@ -113,6 +123,11 @@ struct WatermarkSheet: View {
                 }
             } else {
                 TextField("Text", text: $text, prompt: Text("© Your Name"))
+                Picker("Size:", selection: $size) {
+                    ForEach(Watermark.sizes, id: \.size) {
+                        Text($0.name).tag($0.size)
+                    }
+                }
             }
             HStack {
                 Spacer()

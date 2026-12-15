@@ -83,6 +83,22 @@ private let gray = CGColor(gray: 0.5, alpha: 1)
     #expect(FileManager.default.fileExists(atPath: src.path))
 }
 
+@Test func biggerTextSizeCoversMoreOfThePhoto() async throws {
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let src = dir.appendingPathComponent("x.png")
+    try solid(src, .png, w: 800, h: 400, gray)
+    let half = CGRect(x: 0, y: 200, width: 800, height: 200)
+    var brightness: [Double] = []
+    for (_, size) in Watermark.sizes {
+        let out = try await Convert.image(src, to: .png, ext: "png",
+            mark: .text("WM", white: true, size: size))
+        brightness.append(try mean(out, half).r)
+    }
+    #expect(brightness == brightness.sorted())
+    #expect(Set(brightness).count == Watermark.sizes.count)
+}
+
 @Test func imageWatermarkStampsTheLogo() async throws {
     let dir = try tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
