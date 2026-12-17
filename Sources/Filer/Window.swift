@@ -273,9 +273,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     @objc func toggleHidden(_ sender: Any?) { model.showHidden.toggle() }
 
     @objc func sortBy(_ sender: NSMenuItem) {
-        let key = SortKey(rawValue: sender.tag) ?? .name
-        if model.sortKey == key { model.ascending.toggle() }
-        else { model.sortKey = key }
+        model.sort(by: SortKey(rawValue: sender.tag) ?? .added)
     }
 
     @objc func filterKind(_ sender: NSMenuItem) {

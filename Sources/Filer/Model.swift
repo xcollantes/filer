@@ -13,6 +13,7 @@ nonisolated struct FileItem: Hashable, Sendable {
     let size: Int64
     let modified: Date
     let type: UTType?
+    var added = Date.distantPast
 
     var ext: String { (name as NSString).pathExtension.lowercased() }
     var isImage: Bool { type?.conforms(to: .image) ?? false }
@@ -157,18 +158,20 @@ nonisolated enum Listing {
     static let keys: [URLResourceKey] = [
         .isDirectoryKey, .isPackageKey, .fileSizeKey,
         .contentModificationDateKey, .contentTypeKey,
+        .addedToDirectoryDateKey,
     ]
 
     static func item(_ url: URL) -> FileItem {
         let v = try? url.resourceValues(forKeys: Set(keys))
         let dir = v?.isDirectory ?? false
         let pkg = v?.isPackage ?? false
+        let modified = v?.contentModificationDate ?? .distantPast
         return FileItem(
             url: url, name: url.lastPathComponent,
             isFolder: dir && !pkg, isPackage: pkg,
             size: Int64(v?.fileSize ?? 0),
-            modified: v?.contentModificationDate ?? .distantPast,
-            type: v?.contentType
+            modified: modified, type: v?.contentType,
+            added: v?.addedToDirectoryDate ?? modified
         )
     }
 
@@ -178,7 +181,12 @@ nonisolated enum Listing {
         let urls = try FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: keys,
             options: hidden ? [] : [.skipsHiddenFiles])
-        return urls.map(item)
+        // Rebuilt on `folder` as given: the listing resolves symlinks
+        // (/var → /private/var), so URLs to select would never match.
+        return urls.map {
+            item(folder.appendingPathComponent(
+                $0.lastPathComponent, isDirectory: $0.hasDirectoryPath))
+        }
     }
 }
 
@@ -229,7 +237,12 @@ nonisolated final class FolderWatcher: @unchecked Sendable {
     }
 }
 
-enum SortKey: Int { case name, date, size, kind }
+enum SortKey: Int {
+    case name, date, size, kind, added
+
+    /// Names and kinds start A→Z; dates and sizes start newest/biggest.
+    var ascendingFirst: Bool { self == .name || self == .kind }
+}
 
 /// Per-tab state: folder, entries, history, view options, selection.
 @Observable final class BrowserModel {
@@ -246,8 +259,8 @@ enum SortKey: Int { case name, date, size, kind }
     /// Mirror of the view's selection (indexes into `entries`).
     var selection = IndexSet()
 
-    var sortKey = SortKey.name { didSet { rebuild() } }
-    var ascending = true { didSet { rebuild() } }
+    private(set) var sortKey = SortKey.added
+    private(set) var ascending = false
     var kind = Kind.all { didSet { rebuild() } }
     var filterText = "" { didSet { rebuild() } }
     var grouping = UserDefaults.standard.bool(forKey: FileSets.key) {
@@ -297,6 +310,17 @@ enum SortKey: Int { case name, date, size, kind }
             }
         }
         go(to: folder, record: false)
+    }
+
+    /// Sorts by `key`; the current key again flips the direction, and
+    /// `ascending` forces one.
+    func sort(by key: SortKey, ascending: Bool? = nil) {
+        let asc = ascending ?? (key == sortKey ? !self.ascending
+            : key.ascendingFirst)
+        guard key != sortKey || asc != self.ascending else { return }
+        sortKey = key
+        self.ascending = asc
+        rebuild()
     }
 
     var selectedEntries: [Entry] {
@@ -417,6 +441,7 @@ enum SortKey: Int { case name, date, size, kind }
             switch key {
             case .name: order = .orderedSame
             case .date: order = compare(a.item.modified, b.item.modified)
+            case .added: order = compare(a.item.added, b.item.added)
             case .size: order = compare(a.size, b.size)
             case .kind:
                 order = (a.item.type?.localizedDescription ?? "")

@@ -299,6 +299,7 @@ enum SelfTest {
             window.makeKeyAndOrderFront(nil)
             try await wait()
         }
+        try await arrowsAfterOpen(c, dir)
         try await listKeys(c, slot: slot)
         try await metadataEdit(c, dir.appendingPathComponent("photo.jpg"))
         try await focusKeys(c, dir)
@@ -519,6 +520,47 @@ enum SelfTest {
         c.navigate(dir)
         try await wait(1)
         select(c, "photo.jpg")
+    }
+
+    /// Opening a folder from the grid, then arrow keys move the
+    /// selection in the grid and in the list.
+    private static func arrowsAfterOpen(_ c: BrowserWindowController,
+                                        _ dir: URL) async throws
+    {
+        let sub = dir.appendingPathComponent("Sub")
+        try FileManager.default.createDirectory(
+            at: sub.appendingPathComponent("Inner"),
+            withIntermediateDirectories: true)
+        for n in ["x.jpg", "y.jpg", "z.txt"] {
+            try Data(n.utf8).write(to: sub.appendingPathComponent(n))
+        }
+        defer {
+            try? FileManager.default.removeItem(at: sub)
+            c.navigate(dir)
+        }
+        try await wait(1)
+        for mode in ["grid", "list"] {
+            if mode == "list" { c.showList(nil) } else { c.showGrid(nil) }
+            c.navigate(dir)
+            try await wait(1)
+            guard let e = c.model.entries.first(where: {
+                $0.item.name == "Sub" }) else {
+                check(false, "\(mode): Sub listed")
+                continue
+            }
+            c.content.open([e])
+            try await wait(1)
+            let start = c.model.selection
+            key(124, String(UnicodeScalar(NSRightArrowFunctionKey)!))
+            key(125, String(UnicodeScalar(NSDownArrowFunctionKey)!))
+            try await wait()
+            check(!start.isEmpty && c.model.selection != start,
+                  "\(mode): arrows move the selection after opening a "
+                  + "folder \(start.map { $0 }) → "
+                  + "\(c.model.selection.map { $0 }) responder "
+                  + "\(type(of: window.firstResponder!))")
+        }
+        c.showGrid(nil)
     }
 
     /// Return and 1 in list view.
