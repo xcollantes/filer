@@ -178,7 +178,12 @@ nonisolated enum Listing {
         let urls = try FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: keys,
             options: hidden ? [] : [.skipsHiddenFiles])
-        return urls.map(item)
+        // Rebuilt on `folder` as given: the listing resolves symlinks
+        // (/var → /private/var), so URLs to select would never match.
+        return urls.map {
+            item(folder.appendingPathComponent(
+                $0.lastPathComponent, isDirectory: $0.hasDirectoryPath))
+        }
     }
 }
 
