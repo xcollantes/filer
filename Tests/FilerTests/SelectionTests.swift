@@ -15,7 +15,10 @@ import Foundation
     for _ in 0..<50 where model.entries.isEmpty {
         try await Task.sleep(for: .milliseconds(20))
     }
-    #expect(model.selectedEntries.map(\.item.name) == ["b.jpg"])
+    // The first image in display order (newest added first).
+    #expect(model.selectedEntries.map(\.item.name)
+        == [model.entries.first { $0.item.isImage }!.item.name])
+    #expect(model.selectedEntries.first?.item.name != "a.txt")
 
     // Later refreshes keep a cleared selection cleared.
     model.selection = []

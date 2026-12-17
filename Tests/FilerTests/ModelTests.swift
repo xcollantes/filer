@@ -76,6 +76,28 @@ private func names(_ entries: [Entry]) -> [[String]] {
                                        "a.jpg"])
 }
 
+@Test @MainActor func sortDefaultsToNewestAddedAndPicksANaturalDirection()
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let model = BrowserModel(folder: dir)
+    #expect(model.sortKey == .added && !model.ascending)
+    model.sort(by: .name)
+    #expect(model.sortKey == .name && model.ascending)
+    model.sort(by: .name)
+    #expect(!model.ascending)
+    model.sort(by: .size)
+    #expect(model.sortKey == .size && !model.ascending)
+
+    var old = item("old.jpg"), new = item("new.jpg")
+    old.added = Date(timeIntervalSince1970: 1)
+    new.added = Date(timeIntervalSince1970: 2)
+    let e = [old, new, item("Dir", folder: true)].map { Entry(single: $0) }
+    #expect(BrowserModel.sorted(e, by: .added, ascending: false)
+        .map(\.item.name) == ["Dir", "new.jpg", "old.jpg"])
+}
+
 @Test func listingReadsAFolderOffMain() async throws {
     let dir = try tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }

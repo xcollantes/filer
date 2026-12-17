@@ -53,7 +53,8 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
         self.content = content
         super.init()
         let cols: [(String, String, CGFloat, SortKey)] = [
-            ("name", "Name", 320, .name), ("date", "Date Modified", 170, .date),
+            ("name", "Name", 320, .name), ("added", "Date Added", 170, .added),
+            ("date", "Date Modified", 170, .date),
             ("size", "Size", 80, .size), ("kind", "Kind", 140, .kind),
         ]
         for (id, title, width, key) in cols {
@@ -99,6 +100,10 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
         syncing = true
         table.reloadData()
         table.selectRowIndexes(model.selection, byExtendingSelection: false)
+        // The header shows the sort, however it was picked.
+        let sort = [NSSortDescriptor(key: "\(model.sortKey.rawValue)",
+                                     ascending: model.ascending)]
+        if table.sortDescriptors != sort { table.sortDescriptors = sort }
         syncing = false
         if let first = model.selection.first { table.scrollRowToVisible(first) }
     }
@@ -130,11 +135,10 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
     func outlineView(_ ov: NSOutlineView,
                      sortDescriptorsDidChange old: [NSSortDescriptor])
     {
-        guard let d = ov.sortDescriptors.first,
+        guard !syncing, let d = ov.sortDescriptors.first,
               let raw = Int(d.key ?? ""), let key = SortKey(rawValue: raw)
         else { return }
-        model.sortKey = key
-        model.ascending = d.ascending
+        model.sort(by: key, ascending: d.ascending)
     }
 
     func outlineView(_ ov: NSOutlineView,
@@ -170,9 +174,9 @@ final class ListController: NSObject, BrowserView, NSOutlineViewDataSource,
                     cell?.imageView?.image = NSImage(cgImage: img, size: .zero)
                 }
             }
-        case "date":
+        case "date", "added":
             cell.textField?.stringValue = Self.dateFormat.string(
-                from: e.item.modified)
+                from: id.rawValue == "date" ? e.item.modified : e.item.added)
         case "size":
             cell.textField?.stringValue = e.item.isFolder ? "--"
                 : ByteCountFormatter.string(fromByteCount: e.size,

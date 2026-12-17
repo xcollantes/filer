@@ -111,6 +111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("View", "Strip Metadata When Dragging", "toggleStrip:"),
         m("View", "-"),
         m("View", "Sort by Name", "sortBy:", tag: SortKey.name.rawValue),
+        m("View", "Sort by Date Added", "sortBy:",
+          tag: SortKey.added.rawValue),
         m("View", "Sort by Date Modified", "sortBy:",
           tag: SortKey.date.rawValue),
         m("View", "Sort by Size", "sortBy:", tag: SortKey.size.rawValue),
