@@ -375,6 +375,14 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         presentAsSheet(sheet)
     }
 
+    /// Saves the last frame of each selected video as a PNG beside it.
+    func saveLastFrames() {
+        runImageJob(model.selectedEntries.map(\.item).filter(\.isVideo),
+                    verb: "Saving", name: "Save Last Frame") {
+            try await LastFrame.save($0.url)
+        }
+    }
+
     /// Runs `work` on each file as one job in the HUD; each returns the
     /// file it made, and ⌘Z trashes them all.
     private func runImageJob(
