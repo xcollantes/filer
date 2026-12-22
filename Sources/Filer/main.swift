@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "Add to Quick Move", "addToQuickMove:"),
         m("File", "-"),
         m("File", "Image"),
+        m("File", "Save Last Frame", "saveLastFrame:", "l"),
         m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,

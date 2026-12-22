@@ -287,6 +287,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         model.infoRequest += 1
     }
 
+    /// Here, not in the content, so it also works from the side player.
+    @objc func saveLastFrame(_ sender: Any?) { content.saveLastFrames() }
+
     // MARK: Focus
 
     @objc func focusSidebar(_ sender: Any?) {
@@ -358,6 +361,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         case #selector(goBack(_:)): return !model.back.isEmpty
         case #selector(goForward(_:)): return !model.forward.isEmpty
         case #selector(selectTab(_:)): return tab(item.tag) != nil
+        case #selector(saveLastFrame(_:)):
+            return model.selectedEntries.contains { $0.item.isVideo }
         case #selector(editDescription(_:)):
             let sel = model.selectedEntries
             return sel.count == 1 && MediaFields.editable(sel[0].item)

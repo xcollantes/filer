@@ -8,8 +8,11 @@ APP := Filer.app
 # Swift Testing ships outside the default search path in the CLT, and its
 # Foundation cross-import overlay ships without a module, so skip it.
 FW := /Library/Developer/CommandLineTools/Library/Developer/Frameworks
+# Testing.framework loads lib_TestingInterop.dylib from here.
+INTEROP := /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 TESTFLAGS := -Xswiftc -F -Xswiftc $(FW) -Xlinker -F -Xlinker $(FW) \
 	-Xlinker -rpath -Xlinker $(FW) \
+	-Xlinker -rpath -Xlinker $(INTEROP) \
 	-Xswiftc -Xfrontend -Xswiftc -disable-cross-import-overlays
 
 .PHONY: build app run test install dist clean
@@ -29,8 +32,10 @@ app: build
 run: app
 	open $(APP)
 
+# One at a time: AppKit's text classes can deadlock when two tests first
+# use them on different threads.
 test:
-	swift test $(TESTFLAGS)
+	swift test --no-parallel $(TESTFLAGS)
 
 install: app
 	rm -rf /Applications/$(APP)

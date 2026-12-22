@@ -59,14 +59,20 @@ nonisolated enum Convert {
         guard CGImageDestinationFinalize(dst) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        return try place(tmp, beside: url, named: url.deletingPathExtension()
+            .lastPathComponent + (mark == nil ? "" : " watermark")
+            + "." + ext)
+    }
+
+    /// Moves a finished `tmp` next to `url` as `name`, numbered when taken.
+    static func place(_ tmp: URL, beside url: URL, named name: String) throws
+        -> URL
+    {
         let dir = url.deletingLastPathComponent()
         let taken = Set((try? FileManager.default
             .contentsOfDirectory(atPath: dir.path)) ?? [])
-        let name = FileOps.uniqueNames(
-            [url.deletingPathExtension().lastPathComponent
-                + (mark == nil ? "" : " watermark") + "." + ext],
-            taken: taken)[0]
-        let out = dir.appendingPathComponent(name)
+        let out = dir.appendingPathComponent(
+            FileOps.uniqueNames([name], taken: taken)[0])
         try FileOps.move(tmp, to: out)
         return out
     }
