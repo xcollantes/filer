@@ -30,6 +30,8 @@ Applications.
 - **Watermark photos.** File › Image › Add Watermark… stamps white or
   black text in four sizes, or your logo, in the corner of a copy of each
   selected photo.
+- **Save a video's last frame.** ⌘L writes the final frame of each
+  selected video, or the one in the side player, as a PNG beside it.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
@@ -244,6 +246,7 @@ Finder's standard shortcuts are kept. New or changed:
 | Return                   | Rename inline (base name selected)               |
 | ⌘O / ⌘↓ / double-click   | Open                                             |
 | ⌘E                       | Open in your image or video editor (Settings)    |
+| ⌘L                       | Save the last frame of a video as a PNG          |
 | ⌥⌘T                      | Open a terminal at the selection (Settings)      |
 | ⇧⌘E                      | Eject the current volume                         |
 | ⌘D / ⇧⌘N                 | Duplicate / new folder                           |
