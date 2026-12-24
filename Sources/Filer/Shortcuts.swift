@@ -88,6 +88,13 @@ struct Command: Identifiable, Hashable {
                     : Shortcut(key: s.key, mods: s.mods))
     }
 
+    /// Id of the first menu command that runs `action`.
+    static func id(_ action: Selector?, tag: Int = 0) -> String? {
+        AppDelegate.menuTable.first {
+            $0.action != nil && $0.action == action && $0.tag == tag
+        }.map { menu($0).id }
+    }
+
     static let all: [Command] = AppDelegate.menuTable
         .filter { $0.title != "-" && $0.action != nil }
         .map { menu($0) } + GridKey.allCases.map { $0.command }
@@ -143,6 +150,18 @@ enum GridKey: String, CaseIterable {
     func shortcut(for c: Command) -> Shortcut? {
         if let o = overrides[c.id] { return o }
         return c.fallback
+    }
+
+    /// Command `id`'s current shortcut as menus show it ("⌘F").
+    func label(_ id: String) -> String? {
+        let c = Command.all.first { $0.id == id }
+        assert(c != nil, "no command \(id)")
+        return c.flatMap { shortcut(for: $0)?.display }
+    }
+
+    /// "Back (⌘[)", or just "Back" when the command has no shortcut.
+    func tip(_ title: String, _ id: String) -> String {
+        label(id).map { "\(title) (\($0))" } ?? title
     }
 
     /// Binds `s` to `c`, taking it off any other command so one key never

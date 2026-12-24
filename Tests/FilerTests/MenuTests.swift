@@ -114,3 +114,23 @@ import AppKit
         "Sort by Size", "Sort by Kind",
     ])
 }
+
+@Test @MainActor func labelsShowTheCurrentShortcut() throws {
+    let suite = "filer-test-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = Shortcuts(store: defaults)
+    #expect(store.tip("Filter", "Edit/Find") == "Filter (⌘F)")
+    let find = try #require(Command.all.first { $0.id == "Edit/Find" })
+    store.set(nil, for: find)
+    #expect(store.tip("Filter", "Edit/Find") == "Filter")
+
+    let menu = ContentController(model: BrowserModel(
+        folder: FileManager.default.temporaryDirectory)).contextMenu()
+    let copy = try #require(menu.items.first { $0.title == "Copy" })
+    #expect(copy.identifier?.rawValue == "Edit/Copy")
+    // Every command in it maps to one in the menu bar.
+    #expect(menu.items.allSatisfy {
+        $0.isSeparatorItem || $0.hasSubmenu || $0.identifier != nil
+    })
+}
