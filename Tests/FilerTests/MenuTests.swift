@@ -100,3 +100,59 @@ import AppKit
         return
     }
 }
+
+@Test @MainActor func toolbarSortMenuShowsEverySort() throws {
+    let c = BrowserWindowController(
+        folder: FileManager.default.temporaryDirectory)
+    let item = try #require(c.toolbar(
+        NSToolbar(), itemForItemIdentifier: .init("sort"),
+        willBeInsertedIntoToolbar: false) as? NSMenuToolbarItem)
+    // AppKit hides a pull-down's first item, so it must not be a sort.
+    #expect(item.menu.items.first?.title == "")
+    #expect(item.menu.items.dropFirst().map(\.title) == [
+        "Sort by Name", "Sort by Date Added", "Sort by Date Modified",
+        "Sort by Size", "Sort by Kind",
+    ])
+}
+
+@Test @MainActor func labelsShowTheCurrentShortcut() throws {
+    let suite = "filer-test-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = Shortcuts(store: defaults)
+    #expect(store.tip("Filter", "Edit/Find") == "Filter (⌘F)")
+    let find = try #require(Command.all.first { $0.id == "Edit/Find" })
+    store.set(nil, for: find)
+    #expect(store.tip("Filter", "Edit/Find") == "Filter")
+
+    let menu = ContentController(model: BrowserModel(
+        folder: FileManager.default.temporaryDirectory)).contextMenu()
+    let copy = try #require(menu.items.first { $0.title == "Copy" })
+    #expect(copy.identifier?.rawValue == "Edit/Copy")
+    // Every command in it maps to one in the menu bar.
+    #expect(menu.items.allSatisfy {
+        $0.isSeparatorItem || $0.hasSubmenu || $0.identifier != nil
+    })
+}
+
+@Test(arguments: ["Sidebar", "Preview"])
+@MainActor func panelButtonShowsItsShortcut(_ name: String) async throws {
+    let c = BrowserWindowController(
+        folder: FileManager.default.temporaryDirectory)
+    let split = try #require(
+        c.window?.contentViewController as? NSSplitViewController)
+    let items = try #require(c.window?.toolbar?.items)
+    let left = name == "Sidebar"
+    let item = try #require(left ? items.first : items.last)
+    let panel = try #require(left ? split.splitViewItems.first
+                             : split.splitViewItems.last)
+    let tip = Shortcuts.shared.tip("Show/Hide \(name)", "View/Show \(name)")
+    #expect(item.toolTip == tip)
+    // AppKit must not put its own text back as the panel toggles.
+    let was = panel.isCollapsed
+    #expect(NSApplication.shared.sendAction(
+        try #require(item.action), to: item.target, from: item))
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(panel.isCollapsed != was)
+    #expect(item.toolTip == tip)
+}

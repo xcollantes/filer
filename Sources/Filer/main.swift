@@ -396,6 +396,7 @@ struct SettingsView: View {
     @AppStorage(Blur.onLaunchKey) private var blurOnLaunch = false
     @AppStorage(DragOut.key) private var strip = true
     @AppStorage(FileSets.key) private var grouping = false
+    private let keys = Shortcuts.shared
     /// Set by the power menu to open a given tab.
     @AppStorage("settingsTab") private var tab = "General"
 
@@ -403,10 +404,12 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             Tab("General", systemImage: "gearshape", value: "General") {
                 Form {
-                    choose("Image editor (⌘E)", $imageEditor, app: true)
-                    choose("Video editor (⌘E)", $videoEditor, app: true)
-                    choose("Terminal (⌥⌘T)", $terminal, app: true,
-                           none: "Terminal")
+                    choose(keys.tip("Image editor", "File/Open in Editor"),
+                           $imageEditor, app: true)
+                    choose(keys.tip("Video editor", "File/Open in Editor"),
+                           $videoEditor, app: true)
+                    choose(keys.tip("Terminal", "File/Open in Terminal"),
+                           $terminal, app: true, none: "Terminal")
                     choose("New windows open", $newWindowFolder, app: false)
                     Toggle("New windows open on the Home Page",
                            isOn: $homePage)

@@ -280,6 +280,9 @@ command, menu items and grid keys alike (Space, Return, J/K/L…): click one
 and press new keys, right-click to clear or restore it. A key already in
 use moves to the new command, so no two commands share one.
 
+The current shortcuts also show in the right-click menu, the toolbar's
+tooltips and Sort menu, the filter field, and beside sidebar folders.
+
 Filer › Export Settings… saves shortcuts, Favorites, Quick Move and the
 General settings to a JSON file; Import Settings… loads one, on this Mac
 or another. Shortcuts are keyed by command, so a file from an older Filer

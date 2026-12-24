@@ -326,7 +326,9 @@ struct MetadataEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Description", text: $fields.description,
+            TextField(Shortcuts.shared.tip("Description",
+                                           "View/Edit Description"),
+                      text: $fields.description,
                       axis: .vertical)
                 .lineLimit(2...8)
                 .focused($describing)

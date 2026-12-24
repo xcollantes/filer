@@ -507,7 +507,8 @@ enum SelfTest {
         shortcut(14, [.maskCommand, .maskAlternate])
         try await wait(1)
         check(split?.splitViewItems.last?.isCollapsed == false
-              && field()?.placeholderString == "Description",
+              && field()?.placeholderString == Shortcuts.shared.tip(
+                  "Description", "View/Edit Description"),
               "⌥⌘E opens the panel and focuses the description")
         shortcut(18, [.maskCommand, .maskAlternate])
         try await wait()

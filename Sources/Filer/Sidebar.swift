@@ -130,7 +130,8 @@ struct SidebarView: View {
         )) {
             Section("Favorites") {
                 ForEach(places.favorites, id: \.self) { url in
-                    row(url, icon: icon(url), label: name(url))
+                    row(url, icon: icon(url), label: name(url),
+                        hint: goKey(url))
                 }
                 .onMove(perform: places.moveFavorites)
                 .onInsert(of: [.fileURL]) { _, providers in
@@ -212,8 +213,17 @@ struct SidebarView: View {
 
     /// The slot's current Move shortcut, as rebound in Settings.
     private func moveKey(_ n: Int) -> String? {
-        Command.all.first { $0.id == "Quick Move/Move to Quick Move \(n)" }
-            .flatMap { Shortcuts.shared.shortcut(for: $0)?.display }
+        Shortcuts.shared.label("Quick Move/Move to Quick Move \(n)")
+    }
+
+    /// The Go menu's shortcut for this folder, if it lists it.
+    private func goKey(_ url: URL) -> String? {
+        BrowserWindowController.places.firstIndex { $0.path == url.path }
+            .flatMap {
+                Command.id(#selector(BrowserWindowController.goPlace(_:)),
+                           tag: $0)
+            }
+            .flatMap(Shortcuts.shared.label)
     }
 
     private func name(_ url: URL) -> String {

@@ -506,8 +506,10 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             if title == "-" { menu.addItem(.separator()); continue }
             let item = menu.addItem(withTitle: title, action: action,
                                     keyEquivalent: "")
+            item.identifier = Command.id(action).map { .init($0) }
             if action == nil { item.submenu = AppDelegate.openWithMenu() }
         }
+        Shortcuts.shared.apply(to: menu)
         return menu
     }
 

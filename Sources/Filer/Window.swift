@@ -96,7 +96,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
                             action: #selector(showPowerMenu(_:)))
         icon.isBordered = false
         icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.toolTip = "Power Menu"
+        track { [weak icon] in
+            icon?.toolTip = Shortcuts.shared.tip("Power Menu",
+                                                 "Go/Power Menu…")
+        }
         let label = NSTextField(labelWithString: "")
         label.font = .systemFont(ofSize: 15, weight: .bold)
         label.lineBreakMode = .byTruncatingTail
@@ -380,14 +383,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         static let jobs = NSToolbarItem.Identifier("jobs")
         static let share = NSToolbarItem.Identifier("share")
         static let search = NSToolbarItem.Identifier("search")
+        static let sidebar = NSToolbarItem.Identifier("sidebar")
+        static let preview = NSToolbarItem.Identifier("preview")
     }
 
     func toolbarDefaultItemIdentifiers(_ t: NSToolbar)
         -> [NSToolbarItem.Identifier]
     {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace,
+        [ID.sidebar, .sidebarTrackingSeparator, .flexibleSpace,
          ID.nav, ID.view, ID.sort, ID.kind, ID.jobs, ID.share, ID.search,
-         .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
+         .inspectorTrackingSeparator, .flexibleSpace, ID.preview]
     }
 
     func toolbarAllowedItemIdentifiers(_ t: NSToolbar)
@@ -411,6 +416,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
                 selectionMode: .momentary, labels: ["Back", "Forward"],
                 target: self, action: #selector(navClicked))
             g.label = "Back/Forward"
+            tips(g, ["Go/Back", "Go/Forward"])
             return g
         case ID.view:
             let g = NSToolbarItemGroup(
@@ -420,6 +426,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
                 target: self, action: #selector(viewClicked))
             g.selectedIndex = model.viewMode.rawValue
             g.label = "View"
+            tips(g, ["View/as Grid", "View/as List"])
             viewGroup = g
             return g
         case ID.kind:
@@ -429,6 +436,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
                 target: self, action: #selector(kindClicked))
             g.selectedIndex = model.kind.rawValue
             g.label = "Kind"
+            tips(g, ["View/All Files", "View/Images", "View/Videos"])
             kindGroup = g
             return g
         case ID.sort:
@@ -440,11 +448,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             item.label = "Sort"
             item.toolTip = "Sort by"
             item.menu = NSMenu()
+            // A pull-down hides its first item (it stands for the button).
+            item.menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
             for spec in AppDelegate.menuTable
             where spec.action == #selector(sortBy(_:)) {
-                item.menu.addItem(withTitle: spec.title, action: spec.action,
-                                  keyEquivalent: "").tag = spec.tag
+                let row = item.menu.addItem(
+                    withTitle: spec.title, action: spec.action,
+                    keyEquivalent: "")
+                row.tag = spec.tag
+                row.identifier = .init(Command.menu(spec).id)
             }
+            track { [weak item] in Shortcuts.shared.apply(to: item?.menu) }
             return item
         case ID.jobs:
             let item = NSToolbarItem(itemIdentifier: id)
@@ -463,16 +477,51 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         case ID.search:
             let item = NSSearchToolbarItem(itemIdentifier: id)
             item.searchField.delegate = self
-            item.searchField.placeholderString = "Filter"
+            track { [weak item] in
+                item?.searchField.placeholderString =
+                    Shortcuts.shared.tip("Filter", "Edit/Find")
+            }
             search = item
+            return item
+        case ID.sidebar, ID.preview:
+            // Not .toggleSidebar and .toggleInspector: AppKit resets the
+            // tooltip of any button with those actions as a panel toggles.
+            let left = id == ID.sidebar
+            let item = NSToolbarItem(itemIdentifier: id)
+            item.image = image(left ? "sidebar.leading" : "sidebar.trailing")
+            item.isBordered = true
+            item.label = left ? "Sidebar" : "Preview"
+            item.target = self
+            item.action = #selector(panelClicked)
+            track { [weak item] in
+                guard let item else { return }
+                item.toolTip = Shortcuts.shared.tip(
+                    "Show/Hide " + item.label, "View/Show " + item.label)
+            }
             return item
         default:
             return nil
         }
     }
 
+    /// Tooltips naming each button's shortcut, kept current as it is
+    /// rebound in Settings.
+    private func tips(_ g: NSToolbarItemGroup, _ ids: [String]) {
+        track { [weak g] in
+            for (item, id) in zip(g?.subitems ?? [], ids) {
+                item.toolTip = Shortcuts.shared.tip(item.label, id)
+            }
+        }
+    }
+
     @objc private func navClicked(_ g: NSToolbarItemGroup) {
         g.selectedIndex == 0 ? model.goBack() : model.goForward()
+    }
+
+    @objc private func panelClicked(_ item: NSToolbarItem) {
+        let split = contentViewController as? NSSplitViewController
+        item.itemIdentifier == ID.sidebar ? split?.toggleSidebar(item)
+            : split?.toggleInspector(item)
     }
 
     @objc private func viewClicked(_ g: NSToolbarItemGroup) {
