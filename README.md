@@ -30,6 +30,9 @@ Applications.
 - **Watermark photos.** File › Image › Add Watermark… stamps white or
   black text in four sizes, or your logo, in the corner of a copy of each
   selected photo.
+- **Strip all metadata.** Right-click › Strip All Metadata writes a
+  metadata-free copy of each selected photo beside it, as
+  `IMG_1-stripped.jpg`.
 - **Save a video's last frame.** ⌘L writes the final frame of each
   selected video, or the one in the side player, as a PNG beside it.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
@@ -339,6 +342,11 @@ keep their defaults, and folders missing on this Mac are left out.
   rest become JPEG. The copy is upright and keeps EXIF, GPS, IPTC and
   XMP, like Convert. Filer remembers the last text, size, choice and
   logo. ⌘Z moves the copies to the Trash.
+- **Strip All Metadata.** Right-click a photo (also File › Image and ⌘K)
+  to write `IMG_1-stripped.jpg` beside each selected JPEG, HEIC, PNG or
+  TIFF (`IMG_1-stripped 2.jpg` when taken), cleaned the same way as Strip
+  on drag; the original stays. A photo that can't be cleaned gives an
+  error, not a copy. ⌘Z moves the copies to the Trash.
 - **Home Page.** Go › Home Page swaps the files for the Filer logo,
   embossed on gray. The sidebar and toolbar stay, nothing is selected (so
   file commands are off), and opening any folder from the sidebar, the Go
