@@ -1,7 +1,7 @@
 import Foundation
 
 /// ⌘P: every file and folder name under a folder, fuzzy-matched and
-/// ranked the way VS Code's Quick Open ranks.
+/// scored the way VS Code's Quick Open scores, newest first.
 nonisolated enum QuickOpen {
     static let limit = 100_000
     private static let slash = UInt16(UInt8(ascii: "/"))
@@ -13,9 +13,13 @@ nonisolated enum QuickOpen {
     struct Item: Sendable {
         let path: String
         let key: [UInt16]
+        /// When it was last modified or added to its folder, whichever is
+        /// later.
+        let date: Date
 
-        init(_ path: String) {
+        init(_ path: String, date: Date = .distantPast) {
             self.path = path
+            self.date = date
             key = Array(path.precomposedStringWithCanonicalMapping.utf16)
         }
 
@@ -37,16 +41,21 @@ nonisolated enum QuickOpen {
     // shortcut: rescans on every ⌘P and stops at 100k items; cache per
     // folder if big trees feel slow.
     @concurrent static func scan(_ root: URL) async -> [Item] {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey,
+                                         .addedToDirectoryDateKey]
         let en = FileManager.default.enumerator(
-            at: root, includingPropertiesForKeys: nil,
+            at: root, includingPropertiesForKeys: Array(keys),
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         var out: [Item] = []
         while out.count < limit, !Task.isCancelled,
               let en, let url = en.nextObject() as? URL
         {
+            let v = try? url.resourceValues(forKeys: keys)
             // The last `level` components: immune to /tmp vs /private/tmp.
-            out.append(Item(url.pathComponents.suffix(en.level)
-                .joined(separator: "/")))
+            out.append(Item(
+                url.pathComponents.suffix(en.level).joined(separator: "/"),
+                date: max(v?.contentModificationDate ?? .distantPast,
+                          v?.addedToDirectoryDate ?? .distantPast)))
         }
         return out
     }
@@ -54,19 +63,30 @@ nonisolated enum QuickOpen {
     /// The best 50 items for `query`. Every space-separated piece must
     /// match. A piece matching the name beats one matching only the
     /// path, and a name that starts with it beats both; a piece with "/"
-    /// matches the path. Ties go to the shorter path.
+    /// matches the path. Within each of those the newest comes first,
+    /// then the better score, then the shorter path. An empty query gives
+    /// the 10 newest items.
     @concurrent static func search(_ query: String, in items: [Item]) async
         -> [Hit]
     {
         let pieces = query.precomposedStringWithCanonicalMapping
             .split(separator: " ").map { Array($0.utf16) }
-        guard !pieces.isEmpty else { return [] }
+        guard !pieces.isEmpty else {
+            return items.sorted {
+                $0.date != $1.date ? $0.date > $1.date : $0.path < $1.path
+            }.prefix(10).map { Hit(item: $0, marks: []) }
+        }
         var scored: [(score: Int, hit: Hit)] = []
         for item in items {
             if Task.isCancelled { return [] }
             if let r = rank(pieces, item) { scored.append(r) }
         }
         scored.sort { a, b in
+            // The bits above 16 say which kind of match it is (see `rank`).
+            let (i, j) = (a.score >> 16, b.score >> 16)
+            if i != j { return i > j }
+            let (d, e) = (a.hit.item.date, b.hit.item.date)
+            if d != e { return d > e }
             if a.score != b.score { return a.score > b.score }
             let x = a.hit.item.key, y = b.hit.item.key
             return x.count != y.count ? x.count < y.count
