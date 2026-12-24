@@ -205,6 +205,8 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             return sel.contains { Convert.can($0.item, to: type) }
         case #selector(addWatermark(_:)):
             return sel.contains { $0.item.isImage }
+        case #selector(stripMetadata(_:)):
+            return sel.contains { Strip.can($0.item) }
         default:
             return !sel.isEmpty
         }
@@ -375,6 +377,15 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         presentAsSheet(sheet)
     }
 
+    /// Writes a metadata-free copy of each selected photo (a set's shown
+    /// file) beside it; ⌘Z trashes the copies.
+    @objc func stripMetadata(_ sender: Any?) {
+        runImageJob(model.selectedEntries.map(\.item).filter(Strip.can),
+                    verb: "Stripping", name: "Strip All Metadata") {
+            try await Strip.beside($0.url)
+        }
+    }
+
     /// Saves the last frame of each selected video as a PNG beside it.
     func saveLastFrames() {
         runImageJob(model.selectedEntries.map(\.item).filter(\.isVideo),
@@ -494,6 +505,7 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             ("Quick Look", #selector(togglePreviewPanel)), ("-", nil),
             ("Rename", #selector(renameSelection)),
             ("Duplicate", #selector(duplicate)),
+            ("Strip All Metadata", #selector(stripMetadata)),
             ("Move to Trash", #selector(moveToTrash)), ("-", nil),
             ("Cut", #selector(cut)), ("Copy", #selector(copy(_:))),
             ("Paste", #selector(paste(_:))),

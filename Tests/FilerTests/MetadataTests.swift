@@ -374,6 +374,20 @@ func otherPhotoFormatsStripClean(ext: String, type: UTType) throws {
     if ext != "heic" { #expect(try pixels(copy) == pixels(url)) }
 }
 
+@Test func stripMetadataWritesACleanCopyBesideTheOriginal() async throws {
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("IMG_1.JPG")
+    try photo(url, .jpeg)
+    let original = try Data(contentsOf: url)
+    let copy = try await Strip.beside(url)
+    #expect(copy == dir.appendingPathComponent("IMG_1-stripped.JPG"))
+    #expect(Strip.isClean(copy))
+    #expect(try Data(contentsOf: url) == original)
+    let again = try await Strip.beside(url)
+    #expect(again.lastPathComponent == "IMG_1-stripped 2.JPG")
+}
+
 /// A clean first page must not hide a tagged second one (multi-page
 /// TIFF, MPF JPEG): the copy keeps one image and nothing else.
 @Test func extraImagesInAPhotoAreDroppedFromTheStrippedCopy() throws {

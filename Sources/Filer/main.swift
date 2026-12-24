@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("Image", "Convert to TIFF", "convertImage:", tag: 3),
         m("Image", "-"),
         m("Image", "Add Watermark…", "addWatermark:"),
+        m("Image", "Strip All Metadata", "stripMetadata:"),
 
         m("Edit", "Undo", "undo:", "z"),
         m("Edit", "Redo", "redo:", "z", [.command, .shift]),

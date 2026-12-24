@@ -129,6 +129,7 @@ import AppKit
         folder: FileManager.default.temporaryDirectory)).contextMenu()
     let copy = try #require(menu.items.first { $0.title == "Copy" })
     #expect(copy.identifier?.rawValue == "Edit/Copy")
+    #expect(menu.items.contains { $0.title == "Strip All Metadata" })
     // Every command in it maps to one in the menu bar.
     #expect(menu.items.allSatisfy {
         $0.isSeparatorItem || $0.hasSubmenu || $0.identifier != nil

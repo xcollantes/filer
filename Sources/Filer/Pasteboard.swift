@@ -182,7 +182,7 @@ enum DragOut {
     static func cleanUp() { try? FileManager.default.removeItem(at: dir) }
 }
 
-/// Metadata-free copies of photos for uploads.
+/// Metadata-free copies of photos, for uploads and Strip All Metadata.
 nonisolated enum Strip {
     private static let structural = Set([
         kCGImagePropertyTIFFOrientation, kCGImagePropertyTIFFTileWidth,
@@ -247,6 +247,19 @@ nonisolated enum Strip {
             throw CocoaError(.fileWriteUnknown)
         }
         return out
+    }
+
+    static func can(_ item: FileItem) -> Bool {
+        !item.isFolder && FileSets.preferred.contains(item.ext)
+    }
+
+    /// Writes "IMG_1-stripped.jpg" (numbered when taken) next to the
+    /// photo at `url` and returns it.
+    @concurrent static func beside(_ url: URL) async throws -> URL {
+        let tmp = try copy(of: url, into: MediaFields.scratch(for: url))
+        return try Convert.place(
+            tmp, beside: url, named: url.deletingPathExtension()
+                .lastPathComponent + "-stripped." + url.pathExtension)
     }
 
     /// True when nothing but image structure is left: no GPS, camera,
