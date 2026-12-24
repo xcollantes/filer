@@ -440,6 +440,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             item.label = "Sort"
             item.toolTip = "Sort by"
             item.menu = NSMenu()
+            // A pull-down hides its first item (it stands for the button).
+            item.menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
             for spec in AppDelegate.menuTable
             where spec.action == #selector(sortBy(_:)) {
                 item.menu.addItem(withTitle: spec.title, action: spec.action,

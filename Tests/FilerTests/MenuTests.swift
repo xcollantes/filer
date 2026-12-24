@@ -100,3 +100,17 @@ import AppKit
         return
     }
 }
+
+@Test @MainActor func toolbarSortMenuShowsEverySort() throws {
+    let c = BrowserWindowController(
+        folder: FileManager.default.temporaryDirectory)
+    let item = try #require(c.toolbar(
+        NSToolbar(), itemForItemIdentifier: .init("sort"),
+        willBeInsertedIntoToolbar: false) as? NSMenuToolbarItem)
+    // AppKit hides a pull-down's first item, so it must not be a sort.
+    #expect(item.menu.items.first?.title == "")
+    #expect(item.menu.items.dropFirst().map(\.title) == [
+        "Sort by Name", "Sort by Date Added", "Sort by Date Modified",
+        "Sort by Size", "Sort by Kind",
+    ])
+}
