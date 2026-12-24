@@ -383,14 +383,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         static let jobs = NSToolbarItem.Identifier("jobs")
         static let share = NSToolbarItem.Identifier("share")
         static let search = NSToolbarItem.Identifier("search")
+        static let sidebar = NSToolbarItem.Identifier("sidebar")
+        static let preview = NSToolbarItem.Identifier("preview")
     }
 
     func toolbarDefaultItemIdentifiers(_ t: NSToolbar)
         -> [NSToolbarItem.Identifier]
     {
-        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace,
+        [ID.sidebar, .sidebarTrackingSeparator, .flexibleSpace,
          ID.nav, ID.view, ID.sort, ID.kind, ID.jobs, ID.share, ID.search,
-         .inspectorTrackingSeparator, .flexibleSpace, .toggleInspector]
+         .inspectorTrackingSeparator, .flexibleSpace, ID.preview]
     }
 
     func toolbarAllowedItemIdentifiers(_ t: NSToolbar)
@@ -481,6 +483,22 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             }
             search = item
             return item
+        case ID.sidebar, ID.preview:
+            // Not .toggleSidebar and .toggleInspector: AppKit resets the
+            // tooltip of any button with those actions as a panel toggles.
+            let left = id == ID.sidebar
+            let item = NSToolbarItem(itemIdentifier: id)
+            item.image = image(left ? "sidebar.leading" : "sidebar.trailing")
+            item.isBordered = true
+            item.label = left ? "Sidebar" : "Preview"
+            item.target = self
+            item.action = #selector(panelClicked)
+            track { [weak item] in
+                guard let item else { return }
+                item.toolTip = Shortcuts.shared.tip(
+                    "Show/Hide " + item.label, "View/Show " + item.label)
+            }
+            return item
         default:
             return nil
         }
@@ -498,6 +516,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
 
     @objc private func navClicked(_ g: NSToolbarItemGroup) {
         g.selectedIndex == 0 ? model.goBack() : model.goForward()
+    }
+
+    @objc private func panelClicked(_ item: NSToolbarItem) {
+        let split = contentViewController as? NSSplitViewController
+        item.itemIdentifier == ID.sidebar ? split?.toggleSidebar(item)
+            : split?.toggleInspector(item)
     }
 
     @objc private func viewClicked(_ g: NSToolbarItemGroup) {

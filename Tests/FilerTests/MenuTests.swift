@@ -134,3 +134,25 @@ import AppKit
         $0.isSeparatorItem || $0.hasSubmenu || $0.identifier != nil
     })
 }
+
+@Test(arguments: ["Sidebar", "Preview"])
+@MainActor func panelButtonShowsItsShortcut(_ name: String) async throws {
+    let c = BrowserWindowController(
+        folder: FileManager.default.temporaryDirectory)
+    let split = try #require(
+        c.window?.contentViewController as? NSSplitViewController)
+    let items = try #require(c.window?.toolbar?.items)
+    let left = name == "Sidebar"
+    let item = try #require(left ? items.first : items.last)
+    let panel = try #require(left ? split.splitViewItems.first
+                             : split.splitViewItems.last)
+    let tip = Shortcuts.shared.tip("Show/Hide \(name)", "View/Show \(name)")
+    #expect(item.toolTip == tip)
+    // AppKit must not put its own text back as the panel toggles.
+    let was = panel.isCollapsed
+    #expect(NSApplication.shared.sendAction(
+        try #require(item.action), to: item.target, from: item))
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(panel.isCollapsed != was)
+    #expect(item.toolTip == tip)
+}
