@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "-"),
         m("File", "Image"),
         m("File", "Save Last Frame", "saveLastFrame:", "l"),
+        m("File", "Save Current Frame", "saveCurrentFrame:", "l",
+          [.command, .shift]),
         m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,

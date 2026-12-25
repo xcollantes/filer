@@ -215,7 +215,8 @@ struct ImagePreview: View {
     }
 }
 
-/// `AVPlayerView` with timecodes and frame-step buttons.
+/// `AVPlayerView` with timecodes and frame-step buttons. Clips of up to
+/// 30 seconds loop.
 struct VideoPreview: NSViewRepresentable {
     let url: URL
     let model: BrowserModel
@@ -232,15 +233,52 @@ struct VideoPreview: NSViewRepresentable {
     func updateNSView(_ v: AVPlayerView, context: Context) {
         if (v.player?.currentItem?.asset as? AVURLAsset)?.url != url {
             v.player?.pause()
-            v.player = AVPlayer(url: url)
+            let player = AVPlayer(url: url)
+            v.player = player
+            context.coordinator.loop(player)
         }
         model.playerView = v
         Blur.apply(v, radius: 30)
     }
 
-    static func dismantleNSView(_ v: AVPlayerView, coordinator: ()) {
+    static func dismantleNSView(_ v: AVPlayerView, coordinator: Looper) {
         v.player?.pause()
     }
+
+    func makeCoordinator() -> Looper { Looper() }
+}
+
+/// Starts a short clip over when it plays to its end, at the same speed.
+final class Looper {
+    private var end: NSObjectProtocol?
+
+    func loop(_ player: AVPlayer) {
+        stop()
+        guard let item = player.currentItem else { return }
+        end = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item,
+            queue: .main
+        ) { [weak player] _ in
+            MainActor.assumeIsolated {
+                // Not when stepped or dragged to the end.
+                guard let player, player.actionAtItemEnd == .none,
+                      player.rate > 0 else { return }
+                player.seek(to: .zero, toleranceBefore: .zero,
+                            toleranceAfter: .zero)
+            }
+        }
+        Task { [weak player] in
+            if let d = try? await item.asset.load(.duration),
+               d.seconds <= 30 { player?.actionAtItemEnd = .none }
+        }
+    }
+
+    private func stop() {
+        if let end { NotificationCenter.default.removeObserver(end) }
+        end = nil
+    }
+
+    isolated deinit { stop() }
 }
 
 struct QuickLookPreview: NSViewRepresentable {

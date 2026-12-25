@@ -22,8 +22,9 @@ Applications.
 - **Cut and paste.** ⌘X then ⌘V moves files, across tabs and windows.
 - **Big square tiles.** 80–600 pt, edge to edge, with no wide gaps. Folder
   tiles show up to four of the photos inside.
-- **Side panel.** A large preview beside the grid: it plays video with
-  J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
+- **Side panel.** A large preview beside the grid, in the picture's own
+  shape: it plays video with J/K/L and `,` / `.` frame step, loops clips
+  of up to 30 seconds, and edits a photo's or video's metadata.
 - **Convert images.** File › Image › Convert to JPEG, PNG, HEIC or TIFF
   writes an upright copy of each selected photo, RAW included, with its
   metadata.
@@ -33,8 +34,9 @@ Applications.
 - **Strip all metadata.** Right-click › Strip All Metadata writes a
   metadata-free copy of each selected photo beside it, as
   `IMG_1-stripped.jpg`.
-- **Save a video's last frame.** ⌘L writes the final frame of each
-  selected video, or the one in the side player, as a PNG beside it.
+- **Save a video's frame.** ⌘L writes the final frame of each selected
+  video, or the one in the side player, as a PNG beside it. ⇧⌘L writes
+  the frame the side player is showing, as `clip @ 0m03s.png`.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
@@ -250,6 +252,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘O / ⌘↓ / double-click   | Open                                             |
 | ⌘E                       | Open in your image or video editor (Settings)    |
 | ⌘L                       | Save the last frame of a video as a PNG          |
+| ⇧⌘L                      | Save the frame the side player is showing        |
 | ⌥⌘T                      | Open a terminal at the selection (Settings)      |
 | ⇧⌘E                      | Eject the current volume                         |
 | ⌘D / ⇧⌘N                 | Duplicate / new folder                           |

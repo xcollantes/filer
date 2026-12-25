@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import Quartz
 import SwiftUI
 
@@ -392,6 +393,23 @@ final class ContentController: NSViewController, NSMenuItemValidation {
                     verb: "Saving", name: "Save Last Frame") {
             try await LastFrame.save($0.url)
         }
+    }
+
+    /// Saves the frame the side player is showing.
+    func saveCurrentFrame() {
+        guard let (item, time) = shownFrame else { return }
+        runImageJob([item], verb: "Saving", name: "Save Current Frame") {
+            try await LastFrame.save($0.url, at: time)
+        }
+    }
+
+    /// The selected video and where the side player is in it.
+    var shownFrame: (FileItem, CMTime)? {
+        guard let item = videoTarget?.item,
+              let player = model.playerView?.player,
+              (player.currentItem?.asset as? AVURLAsset)?.url == item.url
+        else { return nil }
+        return (item, player.currentTime())
     }
 
     /// Runs `work` on each file as one job in the HUD; each returns the
