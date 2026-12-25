@@ -358,7 +358,6 @@ nonisolated extension MediaFields {
     {
         let xmp = "XML:com.adobe.xmp"
         let stale = Set(changed.compactMap(pngKey) + [xmp])
-        let noGPS = changed.contains(.location)
         func text(_ c: Block) -> String? {
             guard ["tEXt", "zTXt", "iTXt"].contains(c.type) else { return nil }
             return String(decoding: c.bytes.dropFirst(8)
@@ -375,9 +374,7 @@ nonisolated extension MediaFields {
                 added = true
             }
             if c.type == "eXIf" { continue }
-            if let key = text(c), stale.contains(key)
-                // ImageMagick's copy of the EXIF block.
-                || noGPS && key.hasPrefix("Raw profile type") { continue }
+            if let key = text(c), stale.contains(key) { continue }
             out += c.bytes
         }
         return out + rest
@@ -498,7 +495,9 @@ nonisolated extension MediaFields {
                     ?? CocoaError(.fileWriteUnknown)
             }
         }
-        if png || type as String == UTType.jpeg.identifier {
+        // Not when the location goes: a block Filer can't read may hold
+        // a second copy of it.
+        if !dropGPS, png || type as String == UTType.jpeg.identifier {
             let old = try Data(contentsOf: url), new = try Data(contentsOf: tmp)
             try (png ? keepPNG(old, new, changed) : keepJPEG(old, new))
                 .write(to: tmp)

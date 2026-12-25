@@ -519,7 +519,9 @@ func editingKeepsPromptsAndContentCredentials(ext: String, type: UTType)
     #expect(try pixels(url) == before)
 
     let was = got
-    _ = try await MediaFields.write(edited(), was: was, to: entry([url]))
+    var every = edited()
+    every.hasLocation = was.hasLocation
+    _ = try await MediaFields.write(every, was: was, to: entry([url]))
     got = await MediaFields.read(entry([url]))
     #expect(got.title == "Pier" && got.creator == "Xavier")
     #expect(got.description == edited().description)
@@ -566,4 +568,22 @@ func stripRemovesPromptsAndContentCredentials(ext: String, type: UTType)
     let after = try Data(contentsOf: url)
     #expect(after.suffix(scan.count) == scan && has(after, "AI-CREDENTIALS"))
     #expect(await MediaFields.read(entry([url])).title == "Named wrong")
+}
+
+/// Prompts and credentials can repeat the location, so they go with it.
+@Test(arguments: [("png", UTType.png), ("jpg", .jpeg)])
+func removingTheLocationLeavesNoOtherCopy(ext: String, type: UTType)
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("ai.\(ext)")
+    try aiPhoto(url, type)
+    let old = await MediaFields.read(entry([url]))
+    #expect(old.hasLocation)
+    var f = old
+    f.hasLocation = false
+    _ = try await MediaFields.write(f, was: old, to: entry([url]))
+    #expect(await !MediaFields.read(entry([url])).hasLocation)
+    #expect(try !has(Data(contentsOf: url), "AI-"))
 }

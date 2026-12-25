@@ -311,7 +311,8 @@ keep their defaults, and folders missing on this Mac are left out.
   location. Pictures are never re-encoded, and the values land in XMP,
   EXIF and IPTC alike. JPEG and PNG keep everything else in the file:
   prompts, workflows, comments and Content Credentials (which will report
-  that the file changed after signing). RAW files are never touched: edits go to `<name>.xmp`
+  that the file changed after signing). Removing the location drops
+  those too, since they may repeat it. RAW files are never touched: edits go to `<name>.xmp`
   beside them (a RAW+JPEG set gets both). MOV/MP4 are re-exported
   without re-encoding, with progress in the toolbar; MP4 can't store
   keywords. TIFF stays read-only. ⌘Z restores the original file; a
