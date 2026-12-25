@@ -14,6 +14,11 @@ final class ContentController: NSViewController, NSMenuItemValidation {
     private let status = NSTextField(labelWithString: "")
     private let slider = NSSlider(value: 200, minValue: 80, maxValue: 600,
                                   target: nil, action: nil)
+    private lazy var message: NSView = {
+        let v = EmptyMessage(rootView: EmptyFolderView(model: model))
+        v.translatesAutoresizingMaskIntoConstraints = false
+        return v
+    }()
     private var pendingRename: URL?
     private var freeSpace = ""
 
@@ -73,6 +78,13 @@ final class ContentController: NSViewController, NSMenuItemValidation {
         b.scrollView.frame = container.bounds
         b.scrollView.autoresizingMask = [.width, .height]
         container.addSubview(b.scrollView)
+        container.addSubview(message)
+        NSLayoutConstraint.activate([
+            message.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            message.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            message.widthAnchor.constraint(
+                lessThanOrEqualTo: container.widthAnchor, constant: -40),
+        ])
         b.reload()
         view.window?.makeFirstResponder(b.focusView)
     }
@@ -104,7 +116,9 @@ final class ContentController: NSViewController, NSMenuItemValidation {
             return
         }
         let n = model.entries.count
-        var text = "\(n) item" + (n == 1 ? "" : "s")
+        let all = model.total
+        var text = (n == all ? "" : "\(n) of ") + "\(all) item"
+            + (all == 1 ? "" : "s")
         let sel = model.selectedEntries
         if !sel.isEmpty {
             let bytes = sel.reduce(0) { $0 + $1.size }
@@ -663,5 +677,40 @@ enum Terminal {
                 NSAlert(error: error).runModal()
             }
         }
+    }
+}
+
+/// Why the grid or list is empty, with a way out.
+struct EmptyFolderView: View {
+    let model: BrowserModel
+
+    var body: some View {
+        if model.loaded, model.entries.isEmpty {
+            VStack(spacing: 8) {
+                if let error = model.error {
+                    Text("Can't open this folder").font(.title3)
+                    Text(error).foregroundStyle(.secondary)
+                } else if model.total == 0 {
+                    Text("This folder is empty").font(.title3)
+                } else if !model.filterText.isEmpty {
+                    Text("No files match “\(model.filterText)”")
+                        .font(.title3)
+                    Button("Clear Filter") { model.filterText = "" }
+                } else {
+                    Text(model.kind == .videos ? "No videos here"
+                         : "No images here").font(.title3)
+                    Button("Show All Files") { model.kind = .all }
+                }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Clicks and drops go through to the grid unless there is a button.
+private final class EmptyMessage: NSHostingView<EmptyFolderView> {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        rootView.model.total == 0 ? nil : super.hitTest(point)
     }
 }

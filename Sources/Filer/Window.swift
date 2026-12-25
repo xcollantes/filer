@@ -150,8 +150,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
 
     func navigate(_ url: URL, focus: Bool = true) {
-        search?.searchField.stringValue = ""
-        model.filterText = ""
         model.go(to: url)
         // Focus returns to the grid after a sidebar click.
         if focus { DispatchQueue.main.async { self.content.focusBrowser() } }
@@ -504,6 +502,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             track { [weak item] in
                 item?.searchField.placeholderString =
                     Shortcuts.shared.tip("Filter", "Edit/Find")
+            }
+            // Opening a folder or Clear Filter empties the field too.
+            track { [weak self, weak item] in
+                guard let text = self?.model.filterText,
+                      let field = item?.searchField,
+                      field.stringValue != text else { return }
+                field.stringValue = text
             }
             search = item
             return item

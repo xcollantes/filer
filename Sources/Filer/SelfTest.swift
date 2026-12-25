@@ -139,6 +139,14 @@ enum SelfTest {
             !$0.path.contains("filer-selftest-")
         }
         let savedTabs = UserDefaults.standard.object(forKey: "openTabs")
+        // The checks expect the default view, and change it.
+        let layout = [BrowserModel.viewKey, "NSWindow Frame FilerBrowser",
+                      "NSSplitView Subview Frames FilerPanels"]
+            .map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        layout.forEach { UserDefaults.standard.removeObject(forKey: $0.0) }
+        defer {
+            layout.forEach { UserDefaults.standard.set($0.1, forKey: $0.0) }
+        }
         // The RAW+JPEG checks below need file sets, which start off.
         let savedGrouping = UserDefaults.standard.object(forKey: FileSets.key)
         UserDefaults.standard.set(true, forKey: FileSets.key)
@@ -306,7 +314,78 @@ enum SelfTest {
         try await sidebarDrop(c, dir.appendingPathComponent("photo.jpg"),
                               slot: slot)
         try await sidebarClick(c, slot: slot)
+        try await emptyFolders(c, dir)
+        try await layoutComesBack(c, dir)
         print("Window frame:", window.frame)
+    }
+
+    private static func all<T: NSView>(_ type: T.Type, in v: NSView) -> [T] {
+        ((v as? T).map { [$0] } ?? []) + v.subviews.flatMap {
+            all(type, in: $0)
+        }
+    }
+
+    /// A filter with no match says so; opening a folder clears it, and an
+    /// empty one still takes clicks where its message is.
+    private static func emptyFolders(_ c: BrowserWindowController,
+                                     _ dir: URL) async throws
+    {
+        let empty = dir.appendingPathComponent("Empty")
+        try FileManager.default.createDirectory(
+            at: empty, withIntermediateDirectories: false)
+        c.navigate(dir)
+        try await wait()
+        func message() -> NSView? {
+            all(NSHostingView<EmptyFolderView>.self, in: c.content.view).first
+        }
+        let quiet = message().map { $0.frame.height < 1 }
+        c.model.filterText = "no such file"
+        try await wait()
+        let field = c.window?.toolbar?.items.lazy.compactMap {
+            ($0 as? NSSearchToolbarItem)?.searchField }.first
+        check(quiet == true && (message()?.frame.height ?? 0) > 30
+              && field?.stringValue == "no such file",
+              "a filter with no match shows a message")
+        c.model.go(to: empty)
+        try await wait()
+        let v = message()
+        let hit = v.flatMap { v in v.superview?.superview.flatMap {
+            v.superview?.hitTest($0.convert(NSPoint(x: v.frame.midX,
+                y: v.frame.midY), from: v.superview)) } }
+        check((v?.frame.height ?? 0) > 10 && field?.stringValue == ""
+              && hit === c.content.grid.grid,
+              "an empty folder says so and still takes clicks and drops")
+        c.navigate(dir)
+        try await wait()
+    }
+
+    /// A new window opens with the last one's size, panels and view.
+    private static func layoutComesBack(_ c: BrowserWindowController,
+                                        _ dir: URL) async throws
+    {
+        guard let split = c.contentViewController as? NSSplitViewController
+        else { return check(false, "window has a split view") }
+        window.setFrame(NSRect(x: 60, y: 90, width: 1180, height: 690),
+                        display: true)
+        split.splitView.setPosition(240, ofDividerAt: 0)
+        split.splitView.setPosition(1180 - 410, ofDividerAt: 1)
+        c.model.tileSize = 260
+        try await wait()
+        let want = split.splitView.arrangedSubviews.map(\.frame.width)
+        c.saveFrame()
+        let d = AppDelegate.shared.makeController(folder: dir)
+        d.restoreFrame()
+        d.showWindow(nil)
+        try await wait(0.8)
+        let got = (d.contentViewController as? NSSplitViewController)?
+            .splitView.arrangedSubviews.map(\.frame.width) ?? []
+        check(d.window?.frame == window.frame && d.model.tileSize == 260,
+              "a new window has the last one's frame and tile size "
+              + "\(d.window?.frame ?? .zero) \(window.frame)")
+        check(got.count == 3 && zip(got, want).allSatisfy {
+            abs($0 - $1) < 2 }, "and its panel widths \(got) \(want)")
+        d.close()
+        window.makeKeyAndOrderFront(nil)
     }
 
     /// Go › Home Page shows the embossed logo and turns file commands
