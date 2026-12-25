@@ -70,6 +70,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         inspectorItem.minimumThickness = 260
         inspectorItem.maximumThickness = 900
         split.splitViewItems = [sidebarItem, middle, inspectorItem]
+        split.splitView.identifier = .init(Self.panels)
+        split.splitView.autosaveName = Self.panels
         window.contentViewController = split
         window.setContentSize(NSSize(width: 1280, height: 800))
         let toolbar = NSToolbar(identifier: "FilerToolbar")
@@ -86,6 +88,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    private static let frameName = "FilerBrowser"
+    /// AppKit saves the panel widths under this name.
+    private static let panels = "FilerPanels"
+
+    /// For the next launch and new windows to open at.
+    func saveFrame() {
+        guard let window, !window.styleMask.contains(.fullScreen)
+        else { return }
+        window.saveFrame(usingName: Self.frameName)
+    }
+
+    func restoreFrame() {
+        if window?.setFrameUsingName(Self.frameName) != true {
+            window?.center()
+        }
+    }
 
     private func addTitle(to window: NSWindow) {
         guard let frame = window.contentView?.superview,

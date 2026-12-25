@@ -303,6 +303,11 @@ keep their defaults, and folders missing on this Mac are left out.
   member; Keep Both numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`).
   Off by default: View › Group File Sets (or Settings) turns it on for
   every window, and Filer remembers it.
+- **Opens as you left it.** New tabs, windows and the next launch start
+  with the last tile size, sort, grid or list, names and Fit Whole Image,
+  and windows with the last size and panel widths. The Images / Videos
+  switch and the name filter are not kept; opening another folder clears
+  the name filter.
 - **Data safety.** Trash, never silent delete. Name conflicts are settled
   before anything moves (Keep Both / Replace / Skip, apply to all); Replace
   sends the old item to the Trash. Copies never overwrite. A cross-volume
