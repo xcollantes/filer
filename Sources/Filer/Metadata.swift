@@ -338,8 +338,114 @@ nonisolated extension MediaFields {
         }
     }
 
-    /// JPEG and HEIC keep their compressed image data as is; PNG is
-    /// re-encoded, which is lossless.
+    /// The PNG text chunk ImageIO reads a field from, ahead of XMP.
+    private static func pngKey(_ f: Field) -> String? {
+        switch f {
+        case .description: "Description"
+        case .title: "Title"
+        case .creator: "Author"
+        case .copyright: "Copyright"
+        case .date: "Creation Time"
+        case .keywords, .location: nil
+        }
+    }
+
+    /// ImageIO drops what it doesn't know (AI prompts, Content
+    /// Credentials, comments), so an edit is the original file with only
+    /// its metadata blocks swapped for the ones ImageIO wrote.
+    private static func keepPNG(_ old: Data, _ new: Data,
+                                _ changed: [Field]) throws -> Data
+    {
+        let xmp = "XML:com.adobe.xmp"
+        let stale = Set(changed.compactMap(pngKey) + [xmp])
+        let noGPS = changed.contains(.location)
+        func text(_ c: Block) -> String? {
+            guard ["tEXt", "zTXt", "iTXt"].contains(c.type) else { return nil }
+            return String(decoding: c.bytes.dropFirst(8)
+                .prefix { $0 != 0 }, as: UTF8.self)
+        }
+        let fresh = try pngChunks(new).chunks.filter {
+            $0.type == "eXIf" || text($0) == xmp
+        }
+        let (chunks, rest) = try pngChunks(old)
+        var out = Data(old.prefix(8)), added = false
+        for c in chunks {
+            if c.type == "IDAT", !added {
+                fresh.forEach { out += $0.bytes }
+                added = true
+            }
+            if c.type == "eXIf" { continue }
+            if let key = text(c), stale.contains(key)
+                // ImageMagick's copy of the EXIF block.
+                || noGPS && key.hasPrefix("Raw profile type") { continue }
+            out += c.bytes
+        }
+        return out + rest
+    }
+
+    private static func keepJPEG(_ old: Data, _ new: Data) throws -> Data {
+        func isMetadata(_ s: Block) -> Bool {
+            let body = s.bytes.dropFirst(4)
+            return s.type == "ed" || s.type == "e1"
+                && (body.starts(with: Data("Exif\0".utf8))
+                    || body.starts(with: Data("http://ns.adobe.com/".utf8)))
+        }
+        let fresh = try jpegSegments(new).segments.filter(isMetadata)
+        var (segments, rest) = try jpegSegments(old)
+        segments.removeAll(where: isMetadata)
+        // JFIF's own header stays first.
+        let at = segments.first?.type == "e0" ? 1 : 0
+        segments.insert(contentsOf: fresh, at: at)
+        return segments.reduce(into: Data(old.prefix(2))) {
+            $0 += $1.bytes
+        } + rest
+    }
+
+    /// A PNG chunk or JPEG segment, whole.
+    private typealias Block = (type: String, bytes: Data)
+
+    /// Up to IEND, plus whatever follows it.
+    private static func pngChunks(_ d: Data) throws
+        -> (chunks: [Block], rest: Data)
+    {
+        var out: [Block] = [], i = d.startIndex + 8
+        while out.last?.type != "IEND" {
+            guard d.endIndex - i >= 12 else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let n = d[i..<i + 4].reduce(0) { $0 << 8 | Int($1) }
+            guard d.endIndex - i >= n + 12 else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            out.append((String(decoding: d[i + 4..<i + 8], as: UTF8.self),
+                        d[i..<i + n + 12]))
+            i += n + 12
+        }
+        return (out, d[i...])
+    }
+
+    /// The header segments by marker, and everything from the scan on.
+    private static func jpegSegments(_ d: Data) throws
+        -> (segments: [Block], rest: Data)
+    {
+        var out: [Block] = [], i = d.startIndex + 2
+        while true {
+            // Any number of fill bytes may come before a marker.
+            while i + 1 < d.endIndex, d[i] == 0xff, d[i + 1] == 0xff { i += 1 }
+            guard d.endIndex - i >= 4, d[i] == 0xff else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            if d[i + 1] == 0xda { return (out, d[i...]) }
+            let n = Int(d[i + 2]) << 8 | Int(d[i + 3])
+            guard n >= 2, d.endIndex - i >= n + 2 else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            out.append((String(d[i + 1], radix: 16), d[i..<i + n + 2]))
+            i += n + 2
+        }
+    }
+
+    /// Only the metadata changes; the image data stays as is.
     @concurrent static func writeImage(_ f: MediaFields, _ changed: [Field],
                                        _ url: URL) async throws -> Change
     {
@@ -352,11 +458,23 @@ nonisolated extension MediaFields {
             tmp as CFURL, type, 1, nil)
         else { throw CocoaError(.fileWriteUnknown) }
         let dropGPS = changed.contains(.location) && !f.hasLocation
-        if url.pathExtension.lowercased() == "png" {
+        // The real type: AI tools save JPEGs named .png.
+        let png = type as String == UTType.png.identifier
+        if png {
             // ImageIO's lossless copy ignores PNG's EXIF chunk.
             let all = CGImageSourceCopyMetadataAtIndex(src, 0, nil)
                 .flatMap(CGImageMetadataCreateMutableCopy)
                 ?? CGImageMetadataCreateMutable()
+            // A value ImageIO took from a text chunk refuses a new one.
+            for case let p? in changed.map(prop) {
+                guard let tag = CGImageMetadataCopyTagMatchingImageProperty(
+                        all, p.dict, p.key),
+                      let prefix = CGImageMetadataTagCopyPrefix(tag),
+                      let name = CGImageMetadataTagCopyName(tag)
+                else { continue }
+                CGImageMetadataRemoveTagWithPath(
+                    all, nil, "\(prefix):\(name)" as CFString)
+            }
             apply(f, changed, to: all)
             guard let img = CGImageSourceCreateImageAtIndex(src, 0, nil)
             else { throw CocoaError(.fileReadCorruptFile) }
@@ -379,6 +497,11 @@ nonisolated extension MediaFields {
                 throw error?.takeRetainedValue() as (any Error)?
                     ?? CocoaError(.fileWriteUnknown)
             }
+        }
+        if png || type as String == UTType.jpeg.identifier {
+            let old = try Data(contentsOf: url), new = try Data(contentsOf: tmp)
+            try (png ? keepPNG(old, new, changed) : keepJPEG(old, new))
+                .write(to: tmp)
         }
         try check(readImage(tmp), f, changed)
         return try replace(url, with: tmp)

@@ -308,9 +308,10 @@ keep their defaults, and folders missing on this Mac are left out.
   the Trash.
 - **Metadata.** The side panel edits a photo's or video's description,
   title, keywords, creator, copyright and date taken, and can remove its
-  location. JPEG and HEIC are rewritten in place without re-encoding,
-  PNG is re-encoded losslessly, and the values land in XMP, EXIF and
-  IPTC alike. RAW files are never touched: edits go to `<name>.xmp`
+  location. Pictures are never re-encoded, and the values land in XMP,
+  EXIF and IPTC alike. JPEG and PNG keep everything else in the file:
+  prompts, workflows, comments and Content Credentials (which will report
+  that the file changed after signing). RAW files are never touched: edits go to `<name>.xmp`
   beside them (a RAW+JPEG set gets both). MOV/MP4 are re-exported
   without re-encoding, with progress in the toolbar; MP4 can't store
   keywords. TIFF stays read-only. ⌘Z restores the original file; a
