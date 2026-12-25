@@ -22,7 +22,8 @@ struct PowerItem: Identifiable {
 }
 
 /// ⌘K: search the menus (with their shortcuts), settings, and files and
-/// folders (Spotlight, in the home folder and the current folder).
+/// folders (Spotlight, in the home folder and the current folder), the
+/// most recently modified or added files first.
 /// ⌘P: fuzzy search of everything under the current folder.
 @Observable final class PowerMenu {
     var text = "" { didSet { search() } }
@@ -37,6 +38,8 @@ struct PowerItem: Identifiable {
     @ObservationIgnored private var commands: [PowerItem] = []
     @ObservationIgnored private var files: [PowerItem] = []
     @ObservationIgnored private let query = NSMetadataQuery()
+    private static let dates = [NSMetadataItemFSContentChangeDateKey,
+                                NSMetadataItemDateAddedKey]
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private weak var browser: BrowserWindowController?
     @ObservationIgnored fileprivate weak var panel: NSPanel?
@@ -94,8 +97,7 @@ struct PowerItem: Identifiable {
             + Self.settingItems()
         query.searchScopes = [NSMetadataQueryUserHomeScope,
                               browser.model.folder]
-        query.sortDescriptors = [NSSortDescriptor(
-            key: NSMetadataItemLastUsedDateKey, ascending: false)]
+        query.valueListAttributes = Self.dates  // fetched up front
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering,
                      .NSMetadataQueryDidUpdate]
         {
@@ -186,7 +188,13 @@ struct PowerItem: Identifiable {
     private func gathered() {
         query.disableUpdates()
         defer { query.enableUpdates() }
-        let paths = (0..<min(query.resultCount, 40)).compactMap {
+        // Sorted here: a query can't sort by the later of two dates.
+        let newest = (0..<query.resultCount).map { i in
+            (i, Self.dates.compactMap {
+                query.value(ofAttribute: $0, forResultAt: i) as? Date
+            }.max() ?? .distantPast)
+        }.sorted { $0.1 > $1.1 }.prefix(40).map(\.0)
+        let paths = newest.compactMap {
             (query.result(at: $0) as? NSMetadataItem)?
                 .value(forAttribute: NSMetadataItemPathKey) as? String
         }

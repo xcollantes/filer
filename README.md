@@ -39,7 +39,7 @@ Applications.
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
 - **Quick Open.** ⌘P fuzzy-finds any file or folder below the current
-  folder by name, ranked like VS Code's Quick Open.
+  folder by name, most recently modified or added first.
 - **Home Page.** Go › Home Page shows the Filer logo embossed on gray,
   and Settings can open every new window there.
 - **Safe by default.** Name clashes are settled before anything moves,
@@ -77,15 +77,17 @@ Applications.
   alt="Power Menu: a search box above menu commands with their shortcuts">
 
 ⌘K opens one box for every menu command (with its shortcut), every
-setting, and files and folders from Spotlight. Settings change right
-there: on/off settings flip in place (the checkmark shows their state),
-and the editor, terminal and new-window folder rows open a chooser.
+setting, and files and folders from Spotlight, most recently modified or
+added first. Settings change right there: on/off settings flip in place
+(the checkmark shows their state), and the editor, terminal and
+new-window folder rows open a chooser.
 
 ⌘P opens the same box for files and folders alone: everything below the
 current folder (hidden files and package contents aside), matched
-fuzzily so `phto` finds `photo.jpg`, and ranked like VS Code's Quick
-Open. A name that starts with what you type comes first, then names that
-contain its letters in order, then paths; matched letters show in bold.
+fuzzily so `phto` finds `photo.jpg`. A name that starts with what you
+type comes first, then names that contain its letters in order, then
+paths, each most recently modified or added first; matched letters show
+in bold. Before you type, it lists the 10 most recent.
 Spaces split the query into pieces that must all match, and a `/` matches
 against the path.
 
