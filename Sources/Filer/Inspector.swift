@@ -8,12 +8,16 @@ struct InspectorView: View {
     let model: BrowserModel
 
     var body: some View {
+        GeometryReader { panel in content(panel.size.height) }
+    }
+
+    private func content(_ height: Double) -> some View {
         let sel = model.selectedEntries
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if sel.count == 1 {
-                        single(sel[0])
+                        single(sel[0], height)
                     } else if sel.count > 1 {
                         multiple(sel)
                     } else {
@@ -32,7 +36,8 @@ struct InspectorView: View {
         }
     }
 
-    @ViewBuilder private func single(_ e: Entry) -> some View {
+    @ViewBuilder private func single(_ e: Entry, _ height: Double)
+        -> some View {
         Group {
             if e.item.isImage {
                 ImagePreview(item: e.item, neighbors: neighbors(of: e))
@@ -42,8 +47,7 @@ struct InspectorView: View {
                 QuickLookPreview(url: e.item.url)
             }
         }
-        .aspectRatio(4 / 3, contentMode: .fit)
-        .frame(maxWidth: .infinity)
+        .modifier(OwnShape(item: e.item, maxHeight: height * 0.75))
         HStack {
             Text(e.item.name).font(.headline).lineLimit(2)
             if let badge = e.badge {
@@ -93,6 +97,39 @@ struct InspectorView: View {
 
     private func bytes(_ n: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
+    }
+}
+
+/// A picture's or clip's own proportions, from its grid thumbnail; 4:3
+/// for other files, and until the thumbnail is there.
+struct OwnShape: ViewModifier {
+    let item: FileItem
+    let maxHeight: Double
+    @State private var loaded: (url: URL, ratio: Double)?
+
+    private var ratio: Double {
+        guard item.isImage || item.isVideo else { return 4 / 3 }
+        return Thumbnails.shared.cached(item, bucket: 256)
+            .map { Self.ratio($0.0) }
+            ?? (loaded?.url == item.url ? loaded?.ratio : nil) ?? 4 / 3
+    }
+
+    private static func ratio(_ img: CGImage) -> Double {
+        Double(img.width) / Double(max(img.height, 1))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxWidth: maxHeight * ratio)
+            .frame(maxWidth: .infinity)
+            .task(id: item.url) {
+                guard item.isImage || item.isVideo, Thumbnails.shared
+                    .cached(item, bucket: 256) == nil else { return }
+                Thumbnails.shared.load(item, bucket: 256) {
+                    if let img = $0 { loaded = (item.url, Self.ratio(img)) }
+                }
+            }
     }
 }
 
