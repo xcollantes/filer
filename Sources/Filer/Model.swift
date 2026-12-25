@@ -260,17 +260,21 @@ enum SortKey: Int {
     var selection = IndexSet()
 
     private(set) var sortKey = SortKey.added
-    private(set) var ascending = false
+    private(set) var ascending = false { didSet { saveView() } }
+    /// False from opening a folder until its first listing is in.
+    private(set) var loaded = false
+    /// How many entries there are before the kind and name filters.
+    private(set) var total = 0
     var kind = Kind.all { didSet { rebuild() } }
     var filterText = "" { didSet { rebuild() } }
     var grouping = UserDefaults.standard.bool(forKey: FileSets.key) {
         didSet { rebuild() }
     }
     var showHidden = false { didSet { reload() } }
-    var viewMode = ViewMode.grid
-    var tileSize = 200.0
-    var showNames = true
-    var fit = false
+    var viewMode = ViewMode.grid { didSet { saveView() } }
+    var tileSize = 200.0 { didSet { saveView() } }
+    var showNames = true { didSet { saveView() } }
+    var fit = false { didSet { saveView() } }
     /// Showing the Home Page instead of the folder; opening any folder
     /// leaves it. Nothing stays selected behind it, so the side preview
     /// is empty too.
@@ -291,8 +295,15 @@ enum SortKey: Int {
     /// arrow keys have a starting point.
     @ObservationIgnored private var freshFolder = false
 
-    init(folder: URL) {
+    /// View options as last used, for new tabs and the next launch. The
+    /// kind and name filters aren't kept: they'd look like missing files.
+    static let viewKey = "viewOptions"
+    @ObservationIgnored private let store: UserDefaults
+
+    init(folder: URL, store: UserDefaults = .standard) {
         self.folder = folder
+        self.store = store
+        restoreView()
         observer = NotificationCenter.default.addObserver(
             forName: .filesChanged, object: nil, queue: .main
         ) { [weak self] note in
@@ -310,6 +321,22 @@ enum SortKey: Int {
             }
         }
         go(to: folder, record: false)
+    }
+
+    private func restoreView() {
+        guard let v = store.dictionary(forKey: Self.viewKey) else { return }
+        sortKey = (v["sort"] as? Int).flatMap(SortKey.init) ?? .added
+        ascending = v["ascending"] as? Bool ?? false
+        viewMode = (v["mode"] as? Int).flatMap(ViewMode.init) ?? .grid
+        tileSize = min(600, max(80, v["tile"] as? Double ?? 200))
+        showNames = v["names"] as? Bool ?? true
+        fit = v["fit"] as? Bool ?? false
+    }
+
+    private func saveView() {
+        store.set(["sort": sortKey.rawValue, "ascending": ascending,
+                   "mode": viewMode.rawValue, "tile": tileSize,
+                   "names": showNames, "fit": fit], forKey: Self.viewKey)
     }
 
     /// Sorts by `key`; the current key again flips the direction, and
@@ -338,6 +365,10 @@ enum SortKey: Int {
         entries = []
         selection = []
         freshFolder = true
+        loaded = false
+        total = 0
+        error = nil
+        if !filterText.isEmpty { filterText = "" }
         version += 1
         watcher = FolderWatcher(url) { [weak self] in
             Task { @MainActor in self?.reload() }
@@ -376,11 +407,13 @@ enum SortKey: Int {
                 let fresh = try await Listing.list(url, hidden: hidden)
                 guard !Task.isCancelled, url == folder else { return }
                 error = nil
+                loaded = true
                 if fresh == items, select == nil, index == nil { return }
                 items = fresh
                 rebuild(select: select, index: index)
             } catch {
-                guard url == folder else { return }
+                guard !Task.isCancelled, url == folder else { return }
+                loaded = true
                 self.error = error.localizedDescription
                 items = []
                 rebuild()
@@ -401,6 +434,7 @@ enum SortKey: Int {
             ?? Set(selectedEntries.flatMap(\.urls))
         var list = grouping ? FileSets.group(items)
             : items.map { Entry(single: $0) }
+        total = list.count
         list = list.filter { e in
             switch kind {
             case .all: true

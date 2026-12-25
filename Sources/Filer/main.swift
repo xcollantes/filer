@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m("File", "-"),
         m("File", "Image"),
         m("File", "Save Last Frame", "saveLastFrame:", "l"),
+        m("File", "Save Current Frame", "saveCurrentFrame:", "l",
+          [.command, .shift]),
         m("File", "-"),
         m("File", "Move to Trash", "moveToTrash:", backspace),
         m("File", "Delete Immediately…", "deleteImmediately:", backspace,
@@ -264,7 +266,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
     }
 
-    func applicationWillTerminate(_ note: Notification) { saveTabs() }
+    func applicationWillTerminate(_ note: Notification) {
+        let front = NSApp.orderedWindows.lazy.compactMap {
+            $0.windowController as? BrowserWindowController
+        }.first
+        front?.saveFrame()
+        saveTabs()
+    }
 
     func applicationShouldHandleReopen(_ app: NSApplication,
                                        hasVisibleWindows flag: Bool) -> Bool
@@ -280,6 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func closed(_ c: BrowserWindowController) {
+        c.saveFrame()
         controllers.removeAll { $0 === c }
         saveTabs()
     }
@@ -295,12 +304,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func newWindow(_ sender: Any?) {
         let c = makeController(folder: newWindowFolder)
         c.model.home = UserDefaults.standard.bool(forKey: HomeView.key)
+        c.restoreFrame()
         if let key = NSApp.keyWindow {
             c.window?.setFrameTopLeftPoint(
                 key.cascadeTopLeft(from: NSPoint(x: key.frame.minX,
                                                  y: key.frame.maxY)))
-        } else {
-            c.window?.center()
         }
         c.showWindow(nil)
     }
@@ -341,7 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     first.window?.addTabbedWindow(w, ordered: .above)
                 } else {
                     first = c
-                    c.window?.center()
+                    c.restoreFrame()
                     c.showWindow(nil)
                 }
             }

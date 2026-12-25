@@ -448,3 +448,142 @@ func otherPhotoFormatsStripClean(ext: String, type: UTType) throws {
     #expect(DragOut.writer(for: rawOnly) as URL? == raw)
     #expect(DragOut.extras(for: rawOnly) == [jpg])
 }
+
+// MARK: Data ImageIO doesn't know
+
+private func chunk(_ type: String, _ body: Data) -> Data {
+    func be(_ n: UInt32) -> Data {
+        withUnsafeBytes(of: n.bigEndian) { Data($0) }
+    }
+    let d = Data(type.utf8) + body
+    var c: UInt32 = 0xffff_ffff
+    for b in d {
+        c ^= UInt32(b)
+        for _ in 0..<8 { c = c & 1 == 1 ? 0xedb8_8320 ^ (c >> 1) : c >> 1 }
+    }
+    return be(UInt32(body.count)) + d + be(~c)
+}
+
+private func text(_ key: String, _ value: String) -> Data {
+    chunk("tEXt", Data(key.utf8) + [0] + Data(value.utf8))
+}
+
+private func has(_ d: Data, _ s: String) -> Bool {
+    d.range(of: Data(s.utf8)) != nil
+}
+
+/// A photo as an AI tool writes it: a prompt, a workflow, a description
+/// and Content Credentials that ImageIO doesn't carry over.
+private func aiPhoto(_ url: URL, _ type: UTType) throws {
+    try photo(url, type)
+    var d = try Data(contentsOf: url)
+    let extra: Data, at: Int
+    if type == .png {
+        extra = text("parameters", "AI-PROMPT") + text("workflow", "AI-FLOW")
+            + text("Description", "chunk words") + text("Title", "chunk title")
+            + chunk("caBX", Data("AI-CREDENTIALS".utf8))
+        at = 33  // after the signature and IHDR
+    } else {
+        func seg(_ m: UInt8, _ s: String) -> Data {
+            Data([0xff, m, 0, UInt8(s.utf8.count + 2)]) + Data(s.utf8)
+        }
+        extra = seg(0xeb, "JP..AI-CREDENTIALS") + seg(0xfe, "AI-PROMPT")
+        at = 2
+    }
+    d.insert(contentsOf: extra, at: at)
+    try d.write(to: url)
+}
+
+@Test(arguments: [("png", UTType.png), ("jpg", .jpeg)])
+func editingKeepsPromptsAndContentCredentials(ext: String, type: UTType)
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("ai.\(ext)")
+    try aiPhoto(url, type)
+    let original = try Data(contentsOf: url), before = try pixels(url)
+    let marks = ["AI-PROMPT", "AI-CREDENTIALS"]
+        + (ext == "png" ? ["AI-FLOW", "chunk title"] : [])
+
+    // One field, then all of them, then cleared again.
+    let old = await MediaFields.read(entry([url]))
+    var one = old
+    one.description = "new words"
+    let changes = try await MediaFields.write(one, was: old, to: entry([url]))
+    var got = await MediaFields.read(entry([url]))
+    #expect(got.description == "new words" && got.title == old.title)
+    var d = try Data(contentsOf: url)
+    #expect(marks.allSatisfy { has(d, $0) })
+    #expect(!has(d, "chunk words"))
+    #expect(try pixels(url) == before)
+
+    let was = got
+    var every = edited()
+    every.hasLocation = was.hasLocation
+    _ = try await MediaFields.write(every, was: was, to: entry([url]))
+    got = await MediaFields.read(entry([url]))
+    #expect(got.title == "Pier" && got.creator == "Xavier")
+    #expect(got.description == edited().description)
+    d = try Data(contentsOf: url)
+    #expect(has(d, "AI-PROMPT") && has(d, "AI-CREDENTIALS"))
+    // Kept once, not once per edit.
+    #expect(d.count < original.count + 8000)
+
+    let full = got
+    got.description = ""
+    _ = try await MediaFields.write(got, was: full, to: entry([url]))
+    #expect(await MediaFields.read(entry([url])).description == "")
+
+    // Undo of the first edit puts back its original bytes.
+    _ = try FileOps.revert(changes)
+    #expect(try Data(contentsOf: url) == original)
+}
+
+@Test(arguments: [("png", UTType.png), ("jpg", .jpeg)])
+func stripRemovesPromptsAndContentCredentials(ext: String, type: UTType)
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("ai.\(ext)")
+    try aiPhoto(url, type)
+    let d = try Data(contentsOf: await Strip.beside(url))
+    #expect(!has(d, "AI-") && !has(d, "chunk"))
+}
+
+/// AI tools save JPEGs named .png; those must not be re-encoded.
+@Test func editingAJPEGNamedPNGKeepsItsPicture() async throws {
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("ai.png")
+    try aiPhoto(url, .jpeg)
+    let before = try Data(contentsOf: url)
+    let scan = before[try #require(before.range(of: Data([0xff, 0xda])))
+        .lowerBound...]
+    let old = await MediaFields.read(entry([url]))
+    var f = old
+    f.title = "Named wrong"
+    _ = try await MediaFields.write(f, was: old, to: entry([url]))
+    let after = try Data(contentsOf: url)
+    #expect(after.suffix(scan.count) == scan && has(after, "AI-CREDENTIALS"))
+    #expect(await MediaFields.read(entry([url])).title == "Named wrong")
+}
+
+/// Prompts and credentials can repeat the location, so they go with it.
+@Test(arguments: [("png", UTType.png), ("jpg", .jpeg)])
+func removingTheLocationLeavesNoOtherCopy(ext: String, type: UTType)
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("ai.\(ext)")
+    try aiPhoto(url, type)
+    let old = await MediaFields.read(entry([url]))
+    #expect(old.hasLocation)
+    var f = old
+    f.hasLocation = false
+    _ = try await MediaFields.write(f, was: old, to: entry([url]))
+    #expect(await !MediaFields.read(entry([url])).hasLocation)
+    #expect(try !has(Data(contentsOf: url), "AI-"))
+}

@@ -70,6 +70,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         inspectorItem.minimumThickness = 260
         inspectorItem.maximumThickness = 900
         split.splitViewItems = [sidebarItem, middle, inspectorItem]
+        split.splitView.identifier = .init(Self.panels)
+        split.splitView.autosaveName = Self.panels
         window.contentViewController = split
         window.setContentSize(NSSize(width: 1280, height: 800))
         let toolbar = NSToolbar(identifier: "FilerToolbar")
@@ -86,6 +88,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    private static let frameName = "FilerBrowser"
+    /// AppKit saves the panel widths under this name.
+    private static let panels = "FilerPanels"
+
+    /// For the next launch and new windows to open at.
+    func saveFrame() {
+        guard let window, !window.styleMask.contains(.fullScreen)
+        else { return }
+        window.saveFrame(usingName: Self.frameName)
+    }
+
+    func restoreFrame() {
+        if window?.setFrameUsingName(Self.frameName) != true {
+            window?.center()
+        }
+    }
 
     private func addTitle(to window: NSWindow) {
         guard let frame = window.contentView?.superview,
@@ -131,8 +150,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     }
 
     func navigate(_ url: URL, focus: Bool = true) {
-        search?.searchField.stringValue = ""
-        model.filterText = ""
         model.go(to: url)
         // Focus returns to the grid after a sidebar click.
         if focus { DispatchQueue.main.async { self.content.focusBrowser() } }
@@ -293,6 +310,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
     /// Here, not in the content, so it also works from the side player.
     @objc func saveLastFrame(_ sender: Any?) { content.saveLastFrames() }
 
+    /// The frame the side player shows, for a single selected video.
+    @objc func saveCurrentFrame(_ sender: Any?) { content.saveCurrentFrame() }
+
     // MARK: Focus
 
     @objc func focusSidebar(_ sender: Any?) {
@@ -366,6 +386,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
         case #selector(selectTab(_:)): return tab(item.tag) != nil
         case #selector(saveLastFrame(_:)):
             return model.selectedEntries.contains { $0.item.isVideo }
+        case #selector(saveCurrentFrame(_:)):
+            return content.shownFrame != nil
         case #selector(editDescription(_:)):
             let sel = model.selectedEntries
             return sel.count == 1 && MediaFields.editable(sel[0].item)
@@ -480,6 +502,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate,
             track { [weak item] in
                 item?.searchField.placeholderString =
                     Shortcuts.shared.tip("Filter", "Edit/Find")
+            }
+            // Opening a folder or Clear Filter empties the field too.
+            track { [weak self, weak item] in
+                guard let text = self?.model.filterText,
+                      let field = item?.searchField,
+                      field.stringValue != text else { return }
+                field.stringValue = text
             }
             search = item
             return item

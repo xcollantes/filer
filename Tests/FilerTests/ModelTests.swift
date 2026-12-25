@@ -76,12 +76,71 @@ private func names(_ entries: [Entry]) -> [[String]] {
                                        "a.jpg"])
 }
 
+/// Settings nobody else reads, empty at first.
+private func scratchStore() -> UserDefaults {
+    let name = "filer-tests-view"
+    let store = UserDefaults(suiteName: name)!
+    store.removePersistentDomain(forName: name)
+    return store
+}
+
+@MainActor private func until(_ ok: () -> Bool) async throws {
+    for _ in 0..<200 where !ok() {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(ok())
+}
+
+@Test @MainActor func viewOptionsCarryOverToANewTab() throws {
+    let dir = try tempDir(), store = scratchStore()
+    defer {
+        try? FileManager.default.removeItem(at: dir)
+        _ = scratchStore()
+    }
+    let a = BrowserModel(folder: dir, store: store)
+    a.tileSize = 320
+    a.viewMode = .list
+    a.fit = true
+    a.showNames = false
+    a.sort(by: .name)
+    a.kind = .videos
+    let b = BrowserModel(folder: dir, store: store)
+    #expect(b.tileSize == 320 && b.viewMode == .list)
+    #expect(b.fit && !b.showNames)
+    #expect(b.sortKey == .name && b.ascending)
+    // A forgotten filter would look like missing files.
+    #expect(b.kind == .all)
+}
+
+@Test @MainActor func openingAFolderClearsTheFilterAndCountsAsLoaded()
+    async throws
+{
+    let dir = try tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sub = dir.appendingPathComponent("sub")
+    try FileManager.default.createDirectory(
+        at: sub, withIntermediateDirectories: false)
+    try Data().write(to: dir.appendingPathComponent("a.jpg"))
+    let model = BrowserModel(folder: dir, store: scratchStore())
+    #expect(!model.loaded)
+    try await until { model.loaded }
+    model.filterText = "nothing"
+    #expect(model.entries.isEmpty && model.total == 2)
+    model.go(to: sub)
+    #expect(model.filterText.isEmpty && !model.loaded)
+    try await until { model.loaded }
+    #expect(model.total == 0 && model.error == nil)
+    model.go(to: dir.appendingPathComponent("missing"))
+    try await until { model.loaded }
+    #expect(model.error != nil)
+}
+
 @Test @MainActor func sortDefaultsToNewestAddedAndPicksANaturalDirection()
     async throws
 {
     let dir = try tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    let model = BrowserModel(folder: dir)
+    let model = BrowserModel(folder: dir, store: scratchStore())
     #expect(model.sortKey == .added && !model.ascending)
     model.sort(by: .name)
     #expect(model.sortKey == .name && model.ascending)

@@ -22,8 +22,9 @@ Applications.
 - **Cut and paste.** ⌘X then ⌘V moves files, across tabs and windows.
 - **Big square tiles.** 80–600 pt, edge to edge, with no wide gaps. Folder
   tiles show up to four of the photos inside.
-- **Side panel.** A large preview beside the grid: it plays video with
-  J/K/L and `,` / `.` frame step, and edits a photo's or video's metadata.
+- **Side panel.** A large preview beside the grid, in the picture's own
+  shape: it plays video with J/K/L and `,` / `.` frame step, loops clips
+  of up to 30 seconds, and edits a photo's or video's metadata.
 - **Convert images.** File › Image › Convert to JPEG, PNG, HEIC or TIFF
   writes an upright copy of each selected photo, RAW included, with its
   metadata.
@@ -33,8 +34,9 @@ Applications.
 - **Strip all metadata.** Right-click › Strip All Metadata writes a
   metadata-free copy of each selected photo beside it, as
   `IMG_1-stripped.jpg`.
-- **Save a video's last frame.** ⌘L writes the final frame of each
-  selected video, or the one in the side player, as a PNG beside it.
+- **Save a video's frame.** ⌘L writes the final frame of each selected
+  video, or the one in the side player, as a PNG beside it. ⇧⌘L writes
+  the frame the side player is showing, as `clip @ 0m03s.png`.
 - **Power Menu.** ⌘K searches every menu command (with its shortcut),
   settings, and files and folders (Spotlight) from one box, and changes
   settings in place.
@@ -252,6 +254,7 @@ Finder's standard shortcuts are kept. New or changed:
 | ⌘O / ⌘↓ / double-click   | Open                                             |
 | ⌘E                       | Open in your image or video editor (Settings)    |
 | ⌘L                       | Save the last frame of a video as a PNG          |
+| ⇧⌘L                      | Save the frame the side player is showing        |
 | ⌥⌘T                      | Open a terminal at the selection (Settings)      |
 | ⇧⌘E                      | Eject the current volume                         |
 | ⌘D / ⇧⌘N                 | Duplicate / new folder                           |
@@ -302,6 +305,11 @@ keep their defaults, and folders missing on this Mac are left out.
   member; Keep Both numbers the whole set (`IMG_1 2.CR3` + `IMG_1 2.JPG`).
   Off by default: View › Group File Sets (or Settings) turns it on for
   every window, and Filer remembers it.
+- **Opens as you left it.** New tabs, windows and the next launch start
+  with the last tile size, sort, grid or list, names and Fit Whole Image,
+  and windows with the last size and panel widths. The Images / Videos
+  switch and the name filter are not kept; opening another folder clears
+  the name filter.
 - **Data safety.** Trash, never silent delete. Name conflicts are settled
   before anything moves (Keep Both / Replace / Skip, apply to all); Replace
   sends the old item to the Trash. Copies never overwrite. A cross-volume
@@ -310,9 +318,11 @@ keep their defaults, and folders missing on this Mac are left out.
   the Trash.
 - **Metadata.** The side panel edits a photo's or video's description,
   title, keywords, creator, copyright and date taken, and can remove its
-  location. JPEG and HEIC are rewritten in place without re-encoding,
-  PNG is re-encoded losslessly, and the values land in XMP, EXIF and
-  IPTC alike. RAW files are never touched: edits go to `<name>.xmp`
+  location. Pictures are never re-encoded, and the values land in XMP,
+  EXIF and IPTC alike. JPEG and PNG keep everything else in the file:
+  prompts, workflows, comments and Content Credentials (which will report
+  that the file changed after signing). Removing the location drops
+  those too, since they may repeat it. RAW files are never touched: edits go to `<name>.xmp`
   beside them (a RAW+JPEG set gets both). MOV/MP4 are re-exported
   without re-encoding, with progress in the toolbar; MP4 can't store
   keywords. TIFF stays read-only. ⌘Z restores the original file; a
