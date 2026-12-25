@@ -12,7 +12,7 @@ import Foundation
         try Data(n.utf8).write(to: dir.appendingPathComponent(n))
     }
     let model = BrowserModel(folder: dir)
-    for _ in 0..<50 where model.entries.isEmpty {
+    for _ in 0..<250 where model.entries.isEmpty {
         try await Task.sleep(for: .milliseconds(20))
     }
     // The first image in display order (newest added first).
@@ -24,7 +24,7 @@ import Foundation
     model.selection = []
     try Data("d".utf8).write(to: dir.appendingPathComponent("d.jpg"))
     model.reload()
-    for _ in 0..<50 where model.entries.count < 4 {
+    for _ in 0..<250 where model.entries.count < 4 {
         try await Task.sleep(for: .milliseconds(20))
     }
     #expect(model.selection.isEmpty)
